@@ -780,7 +780,13 @@ internal static class SourceGraph
                     {
                         settingsOk = false;
                         var span = header.Settings!.Last(s => s.Key.Name == key).Span;
-                        _diagnostics.Error(span, DiagnosticCodes.InvalidNativeSettings, message, key, ["les réglages natifs : include, define, sources, libraries, libdirs, system"]);
+
+                        // Une bibliothèque précompilée d'un paquet que le projet n'a pas autorisé n'est jamais extraite : elle manque, mais la raison est l'autorisation.
+                        if (key == "libraries" && owner is not null && !_nativePolicy.AllowsBinaries(Path.Combine(directory, "_")))
+                            _diagnostics.Error(span, DiagnosticCodes.PackageBinary, $"le paquet « {owner.Source} » lie une bibliothèque précompilée, que le projet n'autorise pas", "bibliothèque précompilée",
+                                ["écris le paquet dans package-trust.binaries du manifeste du projet pour garder ses binaires"]);
+                        else
+                            _diagnostics.Error(span, DiagnosticCodes.InvalidNativeSettings, message, key, ["les réglages natifs : include, define, sources, libraries, libdirs, system"]);
                     });
             if (!settingsOk || settings is null) return null;
             if (settings.Libraries.Count > 0 && owner is not null && !_nativePolicy.AllowsBinaries(Path.Combine(directory, "_")))
