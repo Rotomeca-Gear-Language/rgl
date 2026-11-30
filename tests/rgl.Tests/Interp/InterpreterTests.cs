@@ -100,7 +100,7 @@ public class InterpreterTests
         var run = Run("""
             gear pure down(int n): int {
                 if (n eq 0) { return 0; }
-                return down(n - 1);
+                return 1 + down(n - 1);
             }
 
             emit run(): uint {
@@ -505,15 +505,22 @@ public class InterpreterTests
         Assert.Equal(4, run.Code);
     }
 
+    /// <summary>Un nœud d'IR que l'interpréteur ne connaît pas, pour vérifier comment il le signale.</summary>
+    private sealed record UnknownNode(SourceSpan Span) : IR.Expressions.IrExpression(Span, IR.Types.PrimitiveType.Int);
+
     [Fact]
     public void Un_nœud_non_pris_en_charge_est_signale_sans_planter()
     {
         var diagnostics = new DiagnosticBag();
-        var tokens = new Lexer(new SourceText("main.rgl", "gear f(): void { duration d: 5ms; }\n!train |> f |> done;"), diagnostics).Tokenize();
+        var source = new SourceText("main.rgl", "!train |> done;");
+        var tokens = new Lexer(source, diagnostics).Tokenize();
         var program = new Binder(diagnostics).Bind(new Parser(tokens, diagnostics).Parse());
-        Assert.True(program is not null, string.Join(" | ", diagnostics.Items.Select(d => d.Message)));
+        Assert.NotNull(program);
 
-        var e = Assert.Throws<InterpreterUnsupportedException>(() => new Interpreter(program, TextReader.Null, TextWriter.Null, TextWriter.Null, []).Run());
+        var span = new SourceSpan(source, 0, 1);
+        var withUnknown = program with { Statements = [new IR.Statements.IrExpressionStatement(span, new UnknownNode(span)), .. program.Statements] };
+
+        var e = Assert.Throws<InterpreterUnsupportedException>(() => new Interpreter(withUnknown, TextReader.Null, TextWriter.Null, TextWriter.Null, []).Run());
         Assert.Contains("pas encore pris en charge", e.Message);
     }
 }

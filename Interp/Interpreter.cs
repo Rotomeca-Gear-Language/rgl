@@ -69,6 +69,7 @@ internal sealed partial class Interpreter
         var thread = new Thread(() =>
         {
             try { code = _RunProgram(); }
+            catch (ProgramStopException) when (_SetStopping()) { }
             catch (Exception e) { failure = e; }
         }, StackSize);
         thread.Start();

@@ -1,6 +1,7 @@
 using Rgl.IR.Expressions;
 using Rgl.IR.Statements;
 using Rgl.IR.Train;
+using Rgl.IR.Types;
 
 namespace Rgl.Interp;
 
@@ -41,10 +42,16 @@ internal sealed partial class Interpreter
                 _frame.Slots[declaration.Variable] = _Stored(declaration.Value);
                 return Flow.Next;
             case IrAssignment assignment:
-                _Store(assignment.Variable, _Stored(assignment.Value));
+            {
+                var replacement = _Stored(assignment.Value);
+                // L'affectation ferme d'abord l'ancienne valeur.
+                if (LifecycleRules.Has(assignment.Variable.Type) && _Find(assignment.Variable) is { } owner && owner.Slots.TryGetValue(assignment.Variable, out var previous) && !ReferenceEquals(previous, replacement))
+                    _Close(previous);
+                _Store(assignment.Variable, replacement);
                 return Flow.Next;
+            }
             case IrUndefine undefine:
-                _frame.Slots.Remove(undefine.Variable);
+                if (_frame.Slots.Remove(undefine.Variable, out var undefined)) _Close(undefined);
                 return Flow.Next;
             case IrBlock block:
                 return _ExecuteBlock(block);
@@ -82,6 +89,22 @@ internal sealed partial class Interpreter
     }
 
     private Flow _ExecuteBlock(IrBlock block)
+    {
+        var lifecycle = _LifecycleVariablesOf(block);
+        if (lifecycle.Length == 0) return _ExecuteStatements(block);
+
+        // Les valeurs à cycle de vie du bloc se ferment à sa sortie, quelle qu'elle soit.
+        try
+        {
+            return _ExecuteStatements(block);
+        }
+        finally
+        {
+            _CloseBlock(block, lifecycle);
+        }
+    }
+
+    private Flow _ExecuteStatements(IrBlock block)
     {
         foreach (var statement in block.Statements)
         {
