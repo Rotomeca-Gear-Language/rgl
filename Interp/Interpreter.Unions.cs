@@ -66,7 +66,13 @@ internal sealed partial class Interpreter
     private object? _UnionField(IrUnionField field)
     {
         var union = (RglUnion)_Evaluate(field.Target)!;
-        return _Field(union.Value, field.Fields[0].Name, field.Span);
+        var memberField = field.Fields.Count > union.Index ? field.Fields[union.Index] : field.Fields[0];
+        var value = _Field(union.Value, memberField.Name, field.Span);
+
+        // Si les membres n'ont pas le même type de champ, le résultat est une union de ces types : la valeur y entre par son type.
+        if (field.Type is UnionType result && value is not RglUnion && memberField.Type is not UnionType)
+            return new RglUnion(result, result.IndexOf(memberField.Type), value);
+        return value;
     }
 
     /// <summary>

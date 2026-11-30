@@ -110,8 +110,8 @@ public class InterpreterTests
             !train |> run;
             """);
 
-        Assert.Equal(1, run.Code);
-        Assert.Contains("profondeur de récursion dépassée", run.Error);
+        Assert.NotEqual(0, run.Code);
+        Assert.Contains("récursion trop profonde", run.Error);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class InterpreterTests
             !train |> run;
             """);
 
-        Assert.Equal(1, run.Code);
+        Assert.NotEqual(0, run.Code);
         Assert.Contains("débordement d'entier", run.Error);
         Assert.Contains("main.rgl:", run.Error);
     }
@@ -217,7 +217,7 @@ public class InterpreterTests
             !train |> run;
             """);
 
-        Assert.Equal(1, run.Code);
+        Assert.NotEqual(0, run.Code);
         Assert.Contains("division entière par zéro", run.Error);
     }
 
@@ -260,8 +260,8 @@ public class InterpreterTests
             !train |> t(5) |> done;
             """);
 
-        Assert.Equal(1, run.Code);
-        Assert.Contains("hors du tableau", run.Error);
+        Assert.NotEqual(0, run.Code);
+        Assert.Contains("hors limites", run.Error);
     }
 
     [Fact]

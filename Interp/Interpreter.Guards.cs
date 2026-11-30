@@ -33,10 +33,10 @@ internal sealed partial class Interpreter
     /// Ce qui arrête le programme, ou fait échouer le guard qui l'exécute avec un <c>Exception</c> (ou un <c>CastError</c> pour un cast) : le C++ généré
     /// fait de même, selon qu'une opération est dans un guard ou non.
     /// </summary>
-    private Exception _Fail(string message, SourceSpan span, bool cast = false)
+    private Exception _Fail(string message, SourceSpan span, bool cast = false, string? guardMessage = null)
     {
         if (!_inGuard) return new ProgramStopException(message, span);
-        return new GuardFailureException(_MakeError(cast ? _program.CastError : _program.Exception, message, span));
+        return new GuardFailureException(_MakeError(cast ? _program.CastError : _program.Exception, guardMessage ?? message, span));
     }
 
     /// <summary>Une valeur d'erreur : message et position, puis les champs en plus (valeurs vides si non donnés).</summary>

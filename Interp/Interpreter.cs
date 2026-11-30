@@ -30,6 +30,7 @@ internal sealed partial class Interpreter
     private OverflowMode _overflow;
     private object? _pipeline;
     private uint _depth;
+    private uint _recursionDepth;
 
     /// <summary>Prépare l'exécution de <paramref name="program"/>.</summary>
     /// <param name="program">Le programme lié.</param>
@@ -74,7 +75,8 @@ internal sealed partial class Interpreter
                 return code;
             case ProgramStopException stop:
                 _error.WriteLine($"rgl : {stop.Message}{_Where(stop.Span)}");
-                return 1;
+                // Le programme compilé s'arrête par abort() : code de sortie 134 (SIGABRT).
+                return 134;
             default:
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
                 return 1;
@@ -106,7 +108,7 @@ internal sealed partial class Interpreter
     }
 
     private static string _Where(SourceSpan? span) =>
-        span is { } s ? $" ({Path.GetFileName(s.Source.Path)}:{s.StartPosition.Line}:{s.StartPosition.Column})" : "";
+        span is { } s ? $" ({s.Source.Path}:{s.StartPosition.Line}:{s.StartPosition.Column})" : "";
 
     /// <summary>Les variables et paramètres d'un appel de gear, et la valeur des switch en cours.</summary>
     private sealed class Frame

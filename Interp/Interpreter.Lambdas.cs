@@ -14,6 +14,9 @@ internal sealed partial class Interpreter
     private object? _accumulator;
     private bool _stopFold;
 
+    /// <summary>La valeur finale du paramètre mut qui a reçu l'élément d'un parcours modifiant : elle remplace l'élément dans le tableau.</summary>
+    private object? _mutOut = _Unset;
+
     /// <summary>
     /// Une lambda devenue valeur : elle capture par copie les variables visibles à cet endroit, qu'elle ne peut que lire ;
     /// ce qui change ensuite dans la fonction qui l'a écrite ne la touche pas.
@@ -34,7 +37,8 @@ internal sealed partial class Interpreter
     /// </summary>
     private object? _Invoke(IrInvoke invoke)
     {
-        var arguments = invoke.Arguments.Select(_Stored).ToArray();
+        var parameters = (invoke.Target as IrLambda)?.Parameters;
+        var arguments = invoke.Arguments.Select((a, i) => parameters is not null && parameters[i].IsMutable ? _Evaluate(a) : _Stored(a)).ToArray();
         if (invoke.Target is IrLambda inline) return _CallLambda(inline, _frame, arguments);
 
         var function = (RglFunction)_Evaluate(invoke.Target)!;
@@ -45,13 +49,11 @@ internal sealed partial class Interpreter
 
     private object? _CallLambda(IrLambda lambda, Frame? parent, object?[] arguments)
     {
-        if (lambda.Parameters.Any(p => p.IsMutable))
-            throw new InterpreterUnsupportedException(lambda.Span, "une lambda à paramètre mut");
-
         return _RunBody(_overflow, parent, false, () =>
         {
             for (var i = 0; i < arguments.Length; i++) _frame.Slots[lambda.Parameters[i]] = arguments[i];
             var flow = _ExecuteBlock(lambda.Body);
+            if (lambda.Parameters.Count > 0 && lambda.Parameters[0].IsMutable) _mutOut = _frame.Slots[lambda.Parameters[0]];
             return flow.Kind == FlowKind.Return ? flow.Value : null;
         });
     }
@@ -62,9 +64,6 @@ internal sealed partial class Interpreter
     /// </summary>
     private object? _Each(IrEach each)
     {
-        if (each.Modifies || each.Stages.Any(s => s.Modifies))
-            throw new InterpreterUnsupportedException(each.Span, "un parcours qui modifie ses éléments sur place");
-
         var source = (List<object?>)_Evaluate(each.Source)!;
         var savedElement = _element;
         var savedIndex = _elementIndex;
@@ -85,7 +84,10 @@ internal sealed partial class Interpreter
                     _elementIndex = i;
                     if (stage.Guard is not { } guard)
                     {
+                        _mutOut = _Unset;
                         current = _Evaluate(stage.Apply);
+                        // Une étape qui modifie sur place : l'élément de la source est celui que l'étape a laissé.
+                        if (stage.Modifies && !ReferenceEquals(_mutOut, _Unset)) source[i] = _mutOut;
                         continue;
                     }
 

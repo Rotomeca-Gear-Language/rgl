@@ -76,6 +76,7 @@ internal sealed partial class Interpreter
             default:
                 if (_TryEvaluateCollection(expression, out var collected)) return collected;
                 if (_TryEvaluateUnion(expression, out var united)) return united;
+                if (_TryEvaluateCast(expression, out var converted)) return converted;
                 throw new InterpreterUnsupportedException(expression.Span, _Describe(expression));
         }
     }
@@ -155,14 +156,14 @@ internal sealed partial class Interpreter
         switch (binary.Operator)
         {
             case IrBinaryOperator.Add:
-                return _Integer(left + right, binary.Type, binary.Span);
+                return _Integer(left + right, binary.Type, binary.OperatorSpan);
             case IrBinaryOperator.Subtract:
-                return _Integer(left - right, binary.Type, binary.Span);
+                return _Integer(left - right, binary.Type, binary.OperatorSpan);
             case IrBinaryOperator.Multiply:
-                return _Integer(left * right, binary.Type, binary.Span);
+                return _Integer(left * right, binary.Type, binary.OperatorSpan);
             case IrBinaryOperator.Divide:
                 if (right == 0) throw _Fail("division entière par zéro", binary.OperatorSpan);
-                return _Integer(left / right, binary.Type, binary.Span);
+                return _Integer(left / right, binary.Type, binary.OperatorSpan);
             case IrBinaryOperator.Remainder:
                 if (right == 0) throw _Fail("division entière par zéro", binary.OperatorSpan);
                 return left % right;
@@ -178,7 +179,7 @@ internal sealed partial class Interpreter
                 var bits = Values.Bits(kind);
                 if (right < 0 || right >= bits)
                 {
-                    if (_overflow == OverflowMode.Checked) throw new ProgramStopException("décalage hors de la largeur du type", binary.OperatorSpan);
+                    if (_overflow == OverflowMode.Checked) throw new ProgramStopException("décalage hors limites", binary.OperatorSpan);
                     right &= bits - 1;
                 }
                 var count = (int)right;
@@ -252,16 +253,16 @@ internal sealed partial class Interpreter
         if (value is double number)
         {
             if (double.IsNaN(number) || number <= -9.3e18 && target.Kind != PrimitiveKind.Long || Math.Abs(number) >= 1.9e19)
-                throw _Fail($"conversion impossible de {Values.Text(number)} en {target}", cast.Span, cast: true);
+                throw _Fail($"conversion impossible : la valeur ne tient pas dans un {target}", cast.Span, cast: true);
             var truncated = (Int128)Math.Truncate(number);
             if (!Values.Fits(truncated, target.Kind))
-                throw _Fail($"conversion impossible de {Values.Text(number)} en {target}", cast.Span, cast: true);
+                throw _Fail($"conversion impossible : la valeur ne tient pas dans un {target}", cast.Span, cast: true);
             return truncated;
         }
 
         var integer = (Int128)value!;
         if (Values.Fits(integer, target.Kind)) return integer;
-        if (cast.Checked) throw _Fail($"conversion impossible de {integer} en {target}", cast.Span, cast: true);
+        if (cast.Checked) throw _Fail($"conversion impossible : la valeur ne tient pas dans un {target}", cast.Span, cast: true);
         return Values.Wrap(integer, target.Kind);
     }
 
@@ -272,6 +273,8 @@ internal sealed partial class Interpreter
         object updated = old is double number
             ? _RoundTo(number + step, increment.Type)
             : _Integer((Int128)old! + step, increment.Type, increment.Span);
+        if (increment.Type is PrimitiveType { Bounds: { } bounds } bounded && !_InBounds(bounds, updated))
+            throw _Fail($"valeur hors des bornes de {bounded}", increment.Span, cast: true);
         _Store(increment.Variable, updated);
         return increment.IsPost ? old : updated;
     }
@@ -285,15 +288,36 @@ internal sealed partial class Interpreter
     private object? _Call(IrCall call, bool raw = false)
     {
         var symbol = call.Gear;
-        if (symbol.IsNative || symbol.Async != AsyncMode.None || symbol.Parameters.Any(p => p.IsMutable || p.IsParams))
+        if (symbol.IsNative || symbol.Async != AsyncMode.None || symbol.Parameters.Any(p => p.IsParams))
             throw new InterpreterUnsupportedException(call.Span, $"l'appel de « {symbol.Name} »");
 
         // Les arguments s'évaluent de gauche à droite chez l'appelant ; un défaut omis s'évalue chez l'appelé.
         var arguments = new object?[call.Arguments.Count];
         for (var i = 0; i < arguments.Length; i++)
-            if (call.Arguments[i] is not IrOmittedArgument) arguments[i] = _Stored(call.Arguments[i]);
+            if (call.Arguments[i] is not IrOmittedArgument) arguments[i] = symbol.Parameters[i].IsMutable ? _Evaluate(call.Arguments[i]) : _Stored(call.Arguments[i]);
 
-        var result = _RunGear(symbol, arguments, call.Arguments.Select(a => a is IrOmittedArgument).ToArray(), call.Span);
+        var finals = symbol.Parameters.Any(p => p.IsMutable) ? new object?[arguments.Length] : null;
+        var result = _RunGear(symbol, arguments, call.Arguments.Select(a => a is IrOmittedArgument).ToArray(), call.Span, finals);
+        if (finals is not null)
+        {
+            // Un paramètre mut modifie la variable de l'appelant : son contenu l'est déjà (même objet), sa valeur entière est reprise au retour.
+            for (var i = 0; i < finals.Length; i++)
+            {
+                if (!symbol.Parameters[i].IsMutable) continue;
+                switch (call.Arguments[i])
+                {
+                    case IrVariableReference variable:
+                        _Store(variable.Variable, finals[i]);
+                        break;
+                    case IrParameterReference parameter when _Find(parameter.Parameter) is { } owner:
+                        owner.Slots[parameter.Parameter] = finals[i];
+                        break;
+                    case IrElementValue:
+                        _mutOut = finals[i];
+                        break;
+                }
+            }
+        }
         if (result is not RglGuarded guarded || raw) return result;
         if (call.AsResult) return new RglResult(!guarded.Failed, guarded.Failed ? guarded.Error : guarded.Value);
         if (guarded.Failed) throw new GuardFailureException(guarded.Error);
@@ -301,7 +325,7 @@ internal sealed partial class Interpreter
     }
 
     /// <summary>Exécute un gear : un nouveau frame, ses paramètres liés, son corps ; les paramètres omis prennent leur valeur par défaut.</summary>
-    private object? _RunGear(GearSymbol symbol, object?[] arguments, bool[]? omitted, SourceSpan span)
+    private object? _RunGear(GearSymbol symbol, object?[] arguments, bool[]? omitted, SourceSpan span, object?[]? finals = null)
     {
         if (!_gears.TryGetValue(symbol, out var gear))
             throw new InterpreterUnsupportedException(span, $"l'appel de « {symbol.Name} » (gear sans corps)");
@@ -309,8 +333,12 @@ internal sealed partial class Interpreter
             throw new InterpreterUnsupportedException(span, "un gear qui porte un @tap");
 
         var limit = _program.RecursionLimit;
-        if (symbol.IsRecursive && limit is { } maximum && _depth >= maximum)
-            throw new ProgramStopException($"profondeur de récursion dépassée (limite {maximum})", span);
+        var counted = symbol.IsRecursive && limit is not null;
+        if (counted && _recursionDepth >= limit)
+            throw new ProgramStopException($"récursion trop profonde, plus de {limit} appels imbriqués", symbol.Declaration);
+        if (counted) _recursionDepth++;
+        try
+        {
 
         var isGuard = symbol.Kind == GearKind.Guard;
         return _RunBody(gear.Overflow ?? _program.Overflow, null, isGuard, () =>
@@ -322,10 +350,26 @@ internal sealed partial class Interpreter
                     ? _Evaluate(gear.Defaults!.First(d => d.Parameter == parameter).Value)
                     : arguments[i];
             }
-            if (isGuard) return _GuardBody(symbol, gear);
-            var flow = _ExecuteBlock(gear.Body);
-            return flow.Kind == FlowKind.Return ? flow.Value : null;
+            object? outcome;
+            if (isGuard)
+            {
+                outcome = _GuardBody(symbol, gear);
+            }
+            else
+            {
+                var flow = _ExecuteBlock(gear.Body);
+                outcome = flow.Kind == FlowKind.Return ? flow.Value : null;
+            }
+            if (finals is not null)
+                for (var i = 0; i < finals.Length; i++)
+                    if (symbol.Parameters[i].IsMutable) finals[i] = _frame.Slots[symbol.Parameters[i]];
+            return outcome;
         });
+        }
+        finally
+        {
+            if (counted) _recursionDepth--;
+        }
     }
 
     /// <summary>Exécute <paramref name="body"/> dans un frame neuf (fils de <paramref name="parent"/>), puis rétablit l'état de l'appelant.</summary>

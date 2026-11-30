@@ -100,6 +100,8 @@ internal static class Composite
                 return a == b;
             case (RglEnum a, RglEnum b):
                 return a == b;
+            case (RglSymbol a, RglSymbol b):
+                return a == b;
             case (List<object?> a, List<object?> b):
                 return a.Count == b.Count && a.Zip(b).All(p => Equal(p.First, p.Second));
             case (RglUnion a, RglUnion b):
@@ -139,7 +141,8 @@ internal static class Composite
             case RglEnum variant:
                 return variant.Name;
             case RglUnion union:
-                return Text(union.Value, quoted);
+                // Comme le C++ : un membre d'union s'écrit comme un champ, une chaîne entre guillemets.
+                return Text(union.Value, true);
             case RglResult result:
                 return (result.IsOk ? "ok(" : "err(") + Text(result.Value, true) + ")";
             case RglMold { Mold.IsError: true } error:

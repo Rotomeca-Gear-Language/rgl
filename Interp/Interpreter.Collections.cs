@@ -173,13 +173,13 @@ internal sealed partial class Interpreter
         switch (target)
         {
             case List<object?> list:
-                if (!_Resolve((Int128)key, list.Count, out var at)) throw _Fail($"index {key} hors du tableau de {list.Count} élément(s)", index.Span);
+                if (!_Resolve((Int128)key, list.Count, out var at)) throw _Fail($"index {key} hors limites pour un tableau de {list.Count} élément(s)", index.Span, guardMessage: "index hors limites");
                 return list[at];
             case string text:
-                if (!_Resolve((Int128)key, Composite.Length(text), out var rank)) throw _Fail($"index {key} hors du texte de {Composite.Length(text)} caractère(s)", index.Span);
+                if (!_Resolve((Int128)key, Composite.Length(text), out var rank)) throw _Fail($"index {key} hors limites pour un tableau de {Composite.Length(text)} élément(s)", index.Span, guardMessage: "index hors limites");
                 return Composite.Character(text, rank);
             case SortedDictionary<object, object?> dictionary:
-                return dictionary.TryGetValue(key, out var value) ? value : throw _Fail($"clé {Composite.Text(key, true)} absente du dictionnaire", index.Span);
+                return dictionary.TryGetValue(key, out var value) ? value : throw _Fail("clé absente du dictionnaire", index.Span);
             default:
                 throw new InterpreterUnsupportedException(index.Span, "l'accès par index à ce type");
         }
@@ -190,14 +190,21 @@ internal sealed partial class Interpreter
         var list = (List<object?>)_Evaluate(convert.Value)!;
         if (convert.Mode == ArrayConversion.Safe || convert.Target.Fits((ulong)list.Count)) return list;
         if (convert.Mode == ArrayConversion.Optional) return null;
-        throw _Fail($"un tableau de {list.Count} élément(s) ne tient pas dans {convert.Target}", convert.Span, cast: true);
+        throw _Fail(_ArraySizeMessage(convert.Target, list.Count), convert.Span, cast: true, guardMessage: $"la taille du tableau ne convient pas à {convert.Target}");
     }
+
+    private static string _ArraySizeMessage(ArrayType target, int count) => target.Kind switch
+    {
+        ArrayKind.Fixed => $"tableau de taille différente d'un tableau [T;N] ({count} élément(s))",
+        ArrayKind.NonEmpty => "tableau vide là où un tableau [T+] est attendu (0 élément(s))",
+        _ => $"tableau hors des bornes d'un tableau borné ({count} élément(s))",
+    };
 
     private object? _Push(IrPush push)
     {
         var list = (List<object?>)_Evaluate(push.Target)!;
         if (push.Target.Type is ArrayType { Maximum: { } max } && (uint)list.Count >= max)
-            throw _Fail($"le tableau est plein ({max} élément(s) au plus)", push.Span);
+            throw _Fail($"ajout dans un tableau borné déjà plein ({list.Count} élément(s))", push.Span, guardMessage: "ajout dans un tableau borné déjà plein");
         list.Add(_Stored(push.Value));
         return null;
     }
@@ -207,7 +214,7 @@ internal sealed partial class Interpreter
         var dictionary = (SortedDictionary<object, object?>)_Evaluate(add.Target)!;
         var key = _Evaluate(add.Key)!;
         if (!dictionary.TryAdd(key, _Stored(add.Value)))
-            throw _Fail($"clé {Composite.Text(key, true)} déjà dans le dictionnaire", add.Span);
+            throw _Fail("clé déjà présente dans le dictionnaire", add.Span);
         return null;
     }
 
@@ -253,11 +260,11 @@ internal sealed partial class Interpreter
                 switch (_Evaluate(index.Target))
                 {
                     case List<object?> list:
-                        if (!_Resolve((Int128)key, list.Count, out var at)) throw _Fail($"index {key} hors du tableau de {list.Count} élément(s)", index.Span);
+                        if (!_Resolve((Int128)key, list.Count, out var at)) throw _Fail($"index {key} hors limites pour un tableau de {list.Count} élément(s)", index.Span, guardMessage: "index hors limites");
                         list[at] = value;
                         break;
                     case SortedDictionary<object, object?> dictionary:
-                        if (!dictionary.ContainsKey(key)) throw _Fail($"clé {Composite.Text(key, true)} absente du dictionnaire", index.Span);
+                        if (!dictionary.ContainsKey(key)) throw _Fail("clé absente du dictionnaire", index.Span);
                         dictionary[key] = value;
                         break;
                 }
@@ -265,6 +272,9 @@ internal sealed partial class Interpreter
             }
             case IrTupleItem item:
                 ((RglTuple)_Evaluate(item.Target)!).Items[item.Position] = value;
+                break;
+            case IrParameterReference parameter:
+                (_Find(parameter.Parameter) ?? _frame).Slots[parameter.Parameter] = value;
                 break;
             default:
                 throw new InterpreterUnsupportedException(assignment.Span, "cette cible d'affectation");
