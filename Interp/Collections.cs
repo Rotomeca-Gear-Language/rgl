@@ -102,6 +102,10 @@ internal static class Composite
                 return a == b;
             case (RglSymbol a, RglSymbol b):
                 return a == b;
+            case (RglDuration a, RglDuration b):
+                return a == b;
+            case (RglDateTime a, RglDateTime b):
+                return a == b;
             case (List<object?> a, List<object?> b):
                 return a.Count == b.Count && a.Zip(b).All(p => Equal(p.First, p.Second));
             case (RglUnion a, RglUnion b):

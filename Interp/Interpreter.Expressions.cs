@@ -57,6 +57,8 @@ internal sealed partial class Interpreter
                 return _Increment(increment);
             case IrCall call:
                 return _Call(call);
+            case IrPoolValue pool:
+                return _Evaluate(pool.Value);
             case IrLambda lambda:
                 return _MakeLambda(lambda);
             case IrGearReference reference:
@@ -77,6 +79,8 @@ internal sealed partial class Interpreter
                 if (_TryEvaluateCollection(expression, out var collected)) return collected;
                 if (_TryEvaluateUnion(expression, out var united)) return united;
                 if (_TryEvaluateCast(expression, out var converted)) return converted;
+                if (_TryEvaluateTemporal(expression, out var temporal)) return temporal;
+                if (_TryEvaluateRegex(expression, out var regex)) return regex;
                 throw new InterpreterUnsupportedException(expression.Span, _Describe(expression));
         }
     }
@@ -101,6 +105,9 @@ internal sealed partial class Interpreter
         {
             case IrUnaryOperator.Not:
                 return !(bool)operand!;
+            case IrUnaryOperator.Negate when operand is RglDuration duration:
+                if (duration.Milliseconds == long.MinValue) throw new ProgramStopException("débordement de durée");
+                return new RglDuration(-duration.Milliseconds);
             case IrUnaryOperator.Negate when operand is double number:
                 return _RoundTo(-number, unary.Type);
             case IrUnaryOperator.Negate:
@@ -136,6 +143,8 @@ internal sealed partial class Interpreter
                 return (bool)left! ^ (bool)right!;
         }
 
+        if (left is RglDuration or RglDateTime || right is RglDuration or RglDateTime)
+            return _Temporal(binary, left, right);
         if (left is double || right is double)
             return _Floating(binary, _ToDouble(left), _ToDouble(right));
         return _Integers(binary, (Int128)left!, (Int128)right!);
@@ -213,6 +222,8 @@ internal sealed partial class Interpreter
 
     private static int _Compare(object? left, object? right) => (left, right) switch
     {
+        (RglDuration a, RglDuration b) => a.Milliseconds.CompareTo(b.Milliseconds),
+        (RglDateTime a, RglDateTime b) => a.Milliseconds.CompareTo(b.Milliseconds),
         (Int128 a, Int128 b) => a.CompareTo(b),
         (string a, string b) => string.CompareOrdinal(a, b),
         _ => _ToDouble(left).CompareTo(_ToDouble(right)),
@@ -333,7 +344,8 @@ internal sealed partial class Interpreter
             throw new InterpreterUnsupportedException(span, "un gear qui porte un @tap");
 
         var limit = _program.RecursionLimit;
-        var counted = symbol.IsRecursive && limit is not null;
+        var isTail = _tailGears.Contains(symbol);
+        var counted = symbol.IsRecursive && limit is not null && !isTail;
         if (counted && _recursionDepth >= limit)
             throw new ProgramStopException($"récursion trop profonde, plus de {limit} appels imbriqués", symbol.Declaration);
         if (counted) _recursionDepth++;
@@ -357,8 +369,23 @@ internal sealed partial class Interpreter
             }
             else
             {
-                var flow = _ExecuteBlock(gear.Body);
-                outcome = flow.Kind == FlowKind.Return ? flow.Value : null;
+                var enclosing = _gear;
+                _gear = isTail ? symbol : null;
+                try
+                {
+                    var flow = _ExecuteBlock(gear.Body);
+                    // Un appel terminal à soi-même : les paramètres reçoivent les nouveaux arguments et le corps recommence, sans nouvelle pile.
+                    while (flow.Kind == FlowKind.Return && flow.Value is TailCallRequest tail)
+                    {
+                        for (var i = 0; i < tail.Arguments.Length; i++) _frame.Slots[symbol.Parameters[i]] = tail.Arguments[i];
+                        flow = _ExecuteBlock(gear.Body);
+                    }
+                    outcome = flow.Kind == FlowKind.Return ? flow.Value : null;
+                }
+                finally
+                {
+                    _gear = enclosing;
+                }
             }
             if (finals is not null)
                 for (var i = 0; i < finals.Length; i++)

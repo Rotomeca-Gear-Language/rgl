@@ -31,6 +31,11 @@ internal sealed partial class Interpreter
     private object? _pipeline;
     private uint _depth;
     private uint _recursionDepth;
+    private readonly HashSet<GearSymbol> _tailGears;
+    private GearSymbol? _gear;
+
+    /// <summary>Les arguments d'un appel terminal à soi-même, rendus à la boucle du gear à la place d'un appel.</summary>
+    private sealed record TailCallRequest(object?[] Arguments);
 
     /// <summary>Prépare l'exécution de <paramref name="program"/>.</summary>
     /// <param name="program">Le programme lié.</param>
@@ -49,6 +54,7 @@ internal sealed partial class Interpreter
         _frame = _globals;
         foreach (var gear in program.Gears)
             _gears[gear.Symbol] = gear;
+        _tailGears = Emit.TailCalls.Of(program);
     }
 
     /// <summary>

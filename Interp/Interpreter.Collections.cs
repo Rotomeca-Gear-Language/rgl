@@ -63,12 +63,21 @@ internal sealed partial class Interpreter
             IrEmptyCoalesce empty => _EmptyCoalesce(empty),
             IrSafeAccess safe => _Evaluate(safe.Target) is { } target ? _Field(target, safe.Field.Name, safe.Span) : null,
             IrTargetValue => _targetValue,
+            IrRowCount rows => _RowCount(rows),
             _ => _Missing,
         };
         return !ReferenceEquals(result, _Missing);
     }
 
     private static readonly object _Missing = new();
+
+    /// <summary>Le nombre de lignes de colonnes : strict, elles doivent avoir la même taille (sinon arrêt) ; sinon la plus courte donne le nombre.</summary>
+    private object? _RowCount(IrRowCount rows)
+    {
+        var sizes = rows.Columns.Select(c => ((List<object?>)_Evaluate(c)!).Count).ToList();
+        if (rows.Strict && sizes.Distinct().Count() > 1) throw new ProgramStopException("les colonnes n'ont pas la même taille", rows.Span);
+        return (Int128)(sizes.Count == 0 ? 0 : sizes.Min());
+    }
 
     private object? _Array(IrArrayValue array)
     {

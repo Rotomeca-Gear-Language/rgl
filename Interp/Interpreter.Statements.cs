@@ -47,7 +47,6 @@ internal sealed partial class Interpreter
                 _frame.Slots.Remove(undefine.Variable);
                 return Flow.Next;
             case IrBlock block:
-                if (block.IsArena) throw new InterpreterUnsupportedException(block.Span, "un bloc arena");
                 return _ExecuteBlock(block);
             case IrContentAssignment content:
                 _AssignContent(content);
@@ -71,6 +70,8 @@ internal sealed partial class Interpreter
                 return new Flow(FlowKind.Break, SwitchId: @break.SwitchId);
             case IrGoto @goto:
                 return new Flow(FlowKind.Goto, SwitchId: @goto.SwitchId, Index: @goto.SectionIndex);
+            case IrReturn { Value: IrCall tailCall } tail when _gear is { } gear && Emit.TailCalls.IsTailCall(tail, gear):
+                return new Flow(FlowKind.Return, Value: new TailCallRequest(tailCall.Arguments.Select(_Stored).ToArray()));
             case IrReturn @return:
                 if (@return.StopsFold) _stopFold = true;
                 if (@return.IsDone) _finished = true;

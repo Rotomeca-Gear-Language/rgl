@@ -65,6 +65,8 @@ internal static class Values
         bool flag => flag ? "true" : "false",
         Int128 number => number.ToString(CultureInfo.InvariantCulture),
         double number => _DoubleText(number),
+        RglDuration duration => duration.Milliseconds.ToString(CultureInfo.InvariantCulture) + "ms",
+        RglDateTime instant => Interpreter.IsoText(instant.Milliseconds),
         RglMold or RglTuple or RglEnum or RglUnion or RglResult or List<object?> or SortedDictionary<object, object?> => Composite.Text(value, false),
         _ => value.ToString() ?? "",
     };
