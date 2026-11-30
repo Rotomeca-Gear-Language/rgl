@@ -23,6 +23,18 @@ internal sealed partial class Interpreter
 
     private Flow _Execute(IrStatement statement)
     {
+        try
+        {
+            return _ExecuteCore(statement);
+        }
+        catch (FlowEscapeException escape)
+        {
+            return (Flow)escape.Flow;
+        }
+    }
+
+    private Flow _ExecuteCore(IrStatement statement)
+    {
         switch (statement)
         {
             case IrVariableDeclaration declaration:

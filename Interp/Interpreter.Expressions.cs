@@ -73,6 +73,7 @@ internal sealed partial class Interpreter
                 return _accumulator;
             default:
                 if (_TryEvaluateCollection(expression, out var collected)) return collected;
+                if (_TryEvaluateUnion(expression, out var united)) return united;
                 throw new InterpreterUnsupportedException(expression.Span, _Describe(expression));
         }
     }

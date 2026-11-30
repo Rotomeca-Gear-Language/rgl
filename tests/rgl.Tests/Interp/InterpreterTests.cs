@@ -373,6 +373,50 @@ public class InterpreterTests
     }
 
     [Fact]
+    public void Un_match_de_types_lie_la_valeur_du_membre()
+    {
+        Assert.Equal("entier 5 texte ab", Show("""
+            int | string a: 5;
+            int | string b: "ab";
+            match (a) { int i |> { `entier {i} ` -> console; } string s |> { `texte {s}` -> console; } }
+            match (b) { int i |> { `entier {i} ` -> console; } string s |> { `texte {s}` -> console; } }
+            """));
+    }
+
+    [Fact]
+    public void Un_resultat_se_lit_par_match_et_par_coalescence()
+    {
+        Assert.Equal("ok 3 err bad 3 9", Show("""
+            int ! string a: ok(3);
+            int ! string b: err("bad");
+            match (a) { ok v |> { `ok {v} ` -> console; } err e |> { `err {e} ` -> console; } }
+            match (b) { ok v |> { `ok {v} ` -> console; } err e |> { `err {e} ` -> console; } }
+            `{a ?? 9} {b ?? 9}` -> console;
+            """));
+    }
+
+    [Fact]
+    public void Un_match_de_valeurs_donne_la_valeur_du_bras()
+    {
+        var run = Run("""
+            gear name(int n): string {
+                return match (n) {
+                    case 1, 2 |> "petit";
+                    case eval $ > 10 |> "grand";
+                    default |> "autre";
+                };
+            }
+
+            gear t(): void {
+                `{name(2)} {name(11)} {name(5)}` -> console;
+            }
+            !train |> t |> done;
+            """);
+
+        Assert.Equal("petit grand autre", run.Output);
+    }
+
+    [Fact]
     public void Un_nœud_non_pris_en_charge_est_signale_sans_planter()
     {
         var diagnostics = new DiagnosticBag();

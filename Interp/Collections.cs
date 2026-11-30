@@ -68,6 +68,10 @@ internal static class Composite
             }
             case RglTuple tuple:
                 return new RglTuple([.. tuple.Items.Select(Clone)]);
+            case RglUnion union:
+                return union with { Value = Clone(union.Value) };
+            case RglResult result:
+                return result with { Value = Clone(result.Value) };
             case SortedDictionary<object, object?> dictionary:
             {
                 var copy = NewDictionary();
@@ -98,6 +102,10 @@ internal static class Composite
                 return a == b;
             case (List<object?> a, List<object?> b):
                 return a.Count == b.Count && a.Zip(b).All(p => Equal(p.First, p.Second));
+            case (RglUnion a, RglUnion b):
+                return a.Union.Members[a.Index] == b.Union.Members[b.Index] && Equal(a.Value, b.Value);
+            case (RglResult a, RglResult b):
+                return a.IsOk == b.IsOk && Equal(a.Value, b.Value);
             case (RglTuple a, RglTuple b):
                 return a.Items.Zip(b.Items).All(p => Equal(p.First, p.Second));
             case (RglMold a, RglMold b):
@@ -130,6 +138,10 @@ internal static class Composite
                 return "(" + string.Join(", ", tuple.Items.Select(i => Text(i, true))) + ")";
             case RglEnum variant:
                 return variant.Name;
+            case RglUnion union:
+                return Text(union.Value, quoted);
+            case RglResult result:
+                return (result.IsOk ? "ok(" : "err(") + Text(result.Value, true) + ")";
             case RglMold { Mold.IsError: true } error:
                 return Values.Text(error.Fields.GetValueOrDefault("message")) + " (" + Values.Text(error.Fields.GetValueOrDefault("where")) + ")";
             case RglMold mold:

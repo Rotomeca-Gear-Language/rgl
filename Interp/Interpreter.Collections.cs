@@ -59,7 +59,7 @@ internal sealed partial class Interpreter
             IrDictionaryPut put => _Put(put),
             IrDictionaryWithout without => _Without(without),
             IrNonNull nonNull => _Evaluate(nonNull.Value),
-            IrCoalesce coalesce => _Evaluate(coalesce.Left) ?? _Evaluate(coalesce.Right),
+            IrCoalesce coalesce => _Coalesce(coalesce),
             IrEmptyCoalesce empty => _EmptyCoalesce(empty),
             IrSafeAccess safe => _Evaluate(safe.Target) is { } target ? _Field(target, safe.Field.Name, safe.Span) : null,
             IrTargetValue => _targetValue,
@@ -131,6 +131,19 @@ internal sealed partial class Interpreter
         target is RglMold mold && mold.Fields.TryGetValue(name, out var value)
             ? value
             : throw new ProgramStopException($"champ « {name} » absent", span);
+
+    /// <summary><c>??</c> : la valeur de gauche si elle n'est pas null (ou si c'est un résultat ok), sinon celle de droite.</summary>
+    private object? _Coalesce(IrCoalesce coalesce)
+    {
+        var left = _Evaluate(coalesce.Left);
+        return left switch
+        {
+            RglResult { IsOk: true } ok => ok.Value,
+            RglResult => _Evaluate(coalesce.Right),
+            null => _Evaluate(coalesce.Right),
+            _ => left,
+        };
+    }
 
     private object? _EmptyCoalesce(IrEmptyCoalesce empty)
     {

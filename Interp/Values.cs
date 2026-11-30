@@ -65,7 +65,7 @@ internal static class Values
         bool flag => flag ? "true" : "false",
         Int128 number => number.ToString(CultureInfo.InvariantCulture),
         double number => _DoubleText(number),
-        RglMold or RglTuple or RglEnum or List<object?> or SortedDictionary<object, object?> => Composite.Text(value, false),
+        RglMold or RglTuple or RglEnum or RglUnion or RglResult or List<object?> or SortedDictionary<object, object?> => Composite.Text(value, false),
         _ => value.ToString() ?? "",
     };
 
