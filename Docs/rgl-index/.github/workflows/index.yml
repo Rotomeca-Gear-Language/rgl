@@ -16,14 +16,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # À adapter : installe rgl (et Zig, pour compiler les scripts) comme tu le distribues.
-      - name: Installer rgl
-        run: |
-          echo "installe rgl ici"
-          rgl setup --no-path
+      # Le compilateur est construit depuis ses sources : il n'est pas encore distribué autrement.
+      - uses: actions/checkout@v4
+        with:
+          repository: Rotomeca-Gear-Language/rgl
+          path: rgl-src
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Construire rgl
+        run: dotnet publish rgl-src/rgl.csproj -c Release -o "$RUNNER_TEMP/rgl"
 
       - name: Vérifier les entrées et construire l'index
-        run: rgl index build . -o public/index.json
+        run: dotnet "$RUNNER_TEMP/rgl/rgl.dll" index build . -o public/index.json
 
       - uses: actions/upload-pages-artifact@v3
         with:

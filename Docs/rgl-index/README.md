@@ -33,4 +33,4 @@ La moindre erreur n'écrit rien. L'adresse publiée se règle par la variable d'
 
 ## L'action
 
-`.github/workflows/index.yml` (ci-contre) vérifie chaque demande de fusion et publie `index.json` par GitHub Pages à chaque fusion sur `main`. L'étape qui installe `rgl` est à adapter à la façon dont tu distribues le compilateur.
+`.github/workflows/index.yml` (ci-contre) vérifie chaque demande de fusion et publie `index.json` par GitHub Pages à chaque fusion sur `main`. Elle construit `rgl` depuis les sources du dépôt du compilateur (`Rotomeca-Gear-Language/rgl`) avec .NET 10, faute d'une autre distribution ; à adapter si le compilateur est distribué autrement. Pour que la fusion exige ce contrôle, protège `main` (Settings > Branches) : pull request obligatoire et check `build` requis (il n'apparaît dans la liste qu'après un premier run).
