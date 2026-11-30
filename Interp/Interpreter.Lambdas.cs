@@ -62,8 +62,8 @@ internal sealed partial class Interpreter
     /// </summary>
     private object? _Each(IrEach each)
     {
-        if (each.Modifies || each.Stages.Any(s => s.Guard is not null || s.Rail is not null || s.Modifies) || each.Fold is { Guard: not null } or { Rail: not null })
-            throw new InterpreterUnsupportedException(each.Span, "un parcours avec guard, rail ou modification sur place");
+        if (each.Modifies || each.Stages.Any(s => s.Modifies))
+            throw new InterpreterUnsupportedException(each.Span, "un parcours qui modifie ses éléments sur place");
 
         var source = (List<object?>)_Evaluate(each.Source)!;
         var savedElement = _element;
@@ -78,18 +78,44 @@ internal sealed partial class Interpreter
             for (var i = 0; i < source.Count; i++)
             {
                 var current = source[i];
+                var dropped = false;
                 foreach (var stage in each.Stages)
                 {
                     _element = current;
                     _elementIndex = i;
-                    current = _Evaluate(stage.Apply);
+                    if (stage.Guard is not { } guard)
+                    {
+                        current = _Evaluate(stage.Apply);
+                        continue;
+                    }
+
+                    var outcome = (RglGuarded)_Call((IrCall)stage.Apply, raw: true)!;
+                    if (outcome.Failed)
+                    {
+                        // |!|> : l'échec finit le chemin ; ||> : l'élément est abandonné, après son rail s'il en a un.
+                        if (stage.IsStrict) _EndPathOnFailure(stage.Rail, outcome.Error);
+                        if (stage.Rail is { } rail && _RunPath(rail, outcome.Error, _pathCallable, perElement: true) is var result && !ReferenceEquals(result, _ContinueElement))
+                            throw new PathEndException(result);
+                        dropped = true;
+                        break;
+                    }
+                    if (guard.ReturnType is not PrimitiveType { Kind: PrimitiveKind.Void }) current = outcome.Value;
                 }
+                if (dropped) continue;
 
                 if (each.Fold is { } folded)
                 {
                     _element = current;
                     _elementIndex = i;
                     _accumulator = accumulator;
+                    if (folded.Guard is not null)
+                    {
+                        var outcome = (RglGuarded)_Call((IrCall)folded.Apply, raw: true)!;
+                        if (outcome.Failed) _EndPathOnFailure(folded.Rail, outcome.Error);
+                        accumulator = outcome.Value;
+                        if (outcome.Finished) break;
+                        continue;
+                    }
                     accumulator = _Evaluate(folded.Apply);
                     if (_stopFold)
                     {

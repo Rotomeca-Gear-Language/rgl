@@ -65,6 +65,8 @@ internal sealed partial class Interpreter
                 return _Invoke(invoke);
             case IrEach each:
                 return _Each(each);
+            case IrStepInput:
+                return _stepInput;
             case IrElementValue:
                 return _element;
             case IrIndexValue:
