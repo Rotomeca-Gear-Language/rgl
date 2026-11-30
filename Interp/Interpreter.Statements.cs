@@ -52,6 +52,10 @@ internal sealed partial class Interpreter
             case IrContentAssignment content:
                 _AssignContent(content);
                 return Flow.Next;
+            case IrFailStatement fail:
+                throw new GuardFailureException(_Failure(_Evaluate(fail.Error), fail.Span));
+            case IrTrainBody body:
+                return new Flow(FlowKind.Return, Value: _RunPath(body.Main, body.StartValue is { } startValue ? _Evaluate(startValue) : null, callable: true));
             case IrExpressionStatement expression:
                 _Evaluate(expression.Expression);
                 return Flow.Next;
@@ -69,6 +73,7 @@ internal sealed partial class Interpreter
                 return new Flow(FlowKind.Goto, SwitchId: @goto.SwitchId, Index: @goto.SectionIndex);
             case IrReturn @return:
                 if (@return.StopsFold) _stopFold = true;
+                if (@return.IsDone) _finished = true;
                 return new Flow(FlowKind.Return, Value: @return.Value is { } value ? _Stored(value) : null);
             default:
                 throw new InterpreterUnsupportedException(statement.Span, _Describe(statement));
@@ -126,38 +131,67 @@ internal sealed partial class Interpreter
     {
         if (entry.Arguments is { } arguments)
             _frame.Slots[arguments] = _arguments.Cast<object?>().ToList();
-        return _RunPath(entry.Main, entry.StartValue is { } start ? _Evaluate(start) : null);
+        return (int)(Int128)_RunPath(entry.Main, entry.StartValue is { } start ? _Evaluate(start) : null, callable: false)!;
     }
 
-    private int _RunPath(IrPath path, object? start)
+    /// <summary>
+    /// Un chemin de train. Dans le train d'entrée (<paramref name="callable"/> faux) il rend le code de sortie (un <see cref="Int128"/>) ; dans un train
+    /// appelable il rend la valeur du train, ou lève l'échec. Une étape qui échoue lance son rail (qui finit le chemin) ; sans rail, le train échoue.
+    /// </summary>
+    private object? _RunPath(IrPath path, object? start, bool callable)
     {
         var value = start;
         foreach (var step in path.Steps)
         {
             if (step.Entry is not null) throw new InterpreterUnsupportedException(step.Value.Span, "une étape qui garde sa valeur d'entrée (point de reprise ou boucle)");
-            if (step.Value is IrCall { Gear.Kind: not IR.Symbols.GearKind.Gear } guarded)
-                throw new InterpreterUnsupportedException(guarded.Span, $"l'appel d'un {guarded.Gear.Kind.ToString().ToLowerInvariant()} dans un train");
 
             var previous = _pipeline;
             _pipeline = value;
-            try { value = _Evaluate(step.Value); }
+            object? outcome;
+            try { outcome = step.Value is IrCall { Gear.Kind: IR.Symbols.GearKind.Guard } guard ? _Call(guard, raw: true) : _Evaluate(step.Value); }
             finally { _pipeline = previous; }
+
+            if (outcome is RglGuarded guarded)
+            {
+                if (guarded.Failed)
+                {
+                    if (step.Rail is { } rail) return _RunPath(rail, guarded.Error, callable);
+                    if (callable) throw new GuardFailureException(guarded.Error);
+                    return (Int128)1;
+                }
+                value = guarded.Value;
+            }
+            else
+            {
+                value = outcome;
+            }
         }
 
-        switch (path.End)
+        var saved = _pipeline;
+        _pipeline = value;
+        try
         {
-            case IrDone:
-                return 0;
-            case IrExit exit:
-                return (int)(uint)(Int128)_Evaluate(exit.Code)!;
-            case IrFail fail:
-                // Comme le C++ généré : la valeur de l'échec est évaluée pour ses effets (seulement s'il y en a), le train rend 1.
-                if (fail.Error is { } error && IrEffects.HasEffects(error)) _Evaluate(error);
-                return 1;
-            case IrEmit emit:
-                return _Evaluate(emit.Call) is Int128 code ? (int)(uint)code : 0;
-            default:
-                throw new InterpreterUnsupportedException(path.End.Span, _Describe(path.End));
+            switch (path.End)
+            {
+                case IrDone:
+                    return callable ? value : (Int128)0;
+                case IrExit exit:
+                    return _Evaluate(exit.Code);
+                case IrFail fail:
+                    if (callable) throw new GuardFailureException(_Failure(fail.Error is { } error ? _Evaluate(error) : null, fail.Span));
+                    // Comme le C++ généré : la valeur de l'échec est évaluée pour ses effets (seulement s'il y en a), le train rend 1.
+                    if (fail.Error is { } failure && IrEffects.HasEffects(failure)) _Evaluate(failure);
+                    return (Int128)1;
+                case IrEmit emit:
+                    var emitted = _Evaluate(emit.Call);
+                    return callable ? emitted : emitted is Int128 ? emitted : (Int128)0;
+                default:
+                    throw new InterpreterUnsupportedException(path.End.Span, _Describe(path.End));
+            }
+        }
+        finally
+        {
+            _pipeline = saved;
         }
     }
 

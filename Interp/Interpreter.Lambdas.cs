@@ -48,7 +48,7 @@ internal sealed partial class Interpreter
         if (lambda.Parameters.Any(p => p.IsMutable))
             throw new InterpreterUnsupportedException(lambda.Span, "une lambda à paramètre mut");
 
-        return _RunBody(_overflow, parent, () =>
+        return _RunBody(_overflow, parent, false, () =>
         {
             for (var i = 0; i < arguments.Length; i++) _frame.Slots[lambda.Parameters[i]] = arguments[i];
             var flow = _ExecuteBlock(lambda.Body);

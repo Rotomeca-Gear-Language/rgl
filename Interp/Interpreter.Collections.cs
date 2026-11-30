@@ -173,13 +173,13 @@ internal sealed partial class Interpreter
         switch (target)
         {
             case List<object?> list:
-                if (!_Resolve((Int128)key, list.Count, out var at)) throw new ProgramStopException($"index {key} hors du tableau de {list.Count} élément(s)", index.Span);
+                if (!_Resolve((Int128)key, list.Count, out var at)) throw _Fail($"index {key} hors du tableau de {list.Count} élément(s)", index.Span);
                 return list[at];
             case string text:
-                if (!_Resolve((Int128)key, Composite.Length(text), out var rank)) throw new ProgramStopException($"index {key} hors du texte de {Composite.Length(text)} caractère(s)", index.Span);
+                if (!_Resolve((Int128)key, Composite.Length(text), out var rank)) throw _Fail($"index {key} hors du texte de {Composite.Length(text)} caractère(s)", index.Span);
                 return Composite.Character(text, rank);
             case SortedDictionary<object, object?> dictionary:
-                return dictionary.TryGetValue(key, out var value) ? value : throw new ProgramStopException($"clé {Composite.Text(key, true)} absente du dictionnaire", index.Span);
+                return dictionary.TryGetValue(key, out var value) ? value : throw _Fail($"clé {Composite.Text(key, true)} absente du dictionnaire", index.Span);
             default:
                 throw new InterpreterUnsupportedException(index.Span, "l'accès par index à ce type");
         }
@@ -190,14 +190,14 @@ internal sealed partial class Interpreter
         var list = (List<object?>)_Evaluate(convert.Value)!;
         if (convert.Mode == ArrayConversion.Safe || convert.Target.Fits((ulong)list.Count)) return list;
         if (convert.Mode == ArrayConversion.Optional) return null;
-        throw new ProgramStopException($"un tableau de {list.Count} élément(s) ne tient pas dans {convert.Target}", convert.Span);
+        throw _Fail($"un tableau de {list.Count} élément(s) ne tient pas dans {convert.Target}", convert.Span, cast: true);
     }
 
     private object? _Push(IrPush push)
     {
         var list = (List<object?>)_Evaluate(push.Target)!;
         if (push.Target.Type is ArrayType { Maximum: { } max } && (uint)list.Count >= max)
-            throw new ProgramStopException($"le tableau est plein ({max} élément(s) au plus)", push.Span);
+            throw _Fail($"le tableau est plein ({max} élément(s) au plus)", push.Span);
         list.Add(_Stored(push.Value));
         return null;
     }
@@ -207,7 +207,7 @@ internal sealed partial class Interpreter
         var dictionary = (SortedDictionary<object, object?>)_Evaluate(add.Target)!;
         var key = _Evaluate(add.Key)!;
         if (!dictionary.TryAdd(key, _Stored(add.Value)))
-            throw new ProgramStopException($"clé {Composite.Text(key, true)} déjà dans le dictionnaire", add.Span);
+            throw _Fail($"clé {Composite.Text(key, true)} déjà dans le dictionnaire", add.Span);
         return null;
     }
 
@@ -253,11 +253,11 @@ internal sealed partial class Interpreter
                 switch (_Evaluate(index.Target))
                 {
                     case List<object?> list:
-                        if (!_Resolve((Int128)key, list.Count, out var at)) throw new ProgramStopException($"index {key} hors du tableau de {list.Count} élément(s)", index.Span);
+                        if (!_Resolve((Int128)key, list.Count, out var at)) throw _Fail($"index {key} hors du tableau de {list.Count} élément(s)", index.Span);
                         list[at] = value;
                         break;
                     case SortedDictionary<object, object?> dictionary:
-                        if (!dictionary.ContainsKey(key)) throw new ProgramStopException($"clé {Composite.Text(key, true)} absente du dictionnaire", index.Span);
+                        if (!dictionary.ContainsKey(key)) throw _Fail($"clé {Composite.Text(key, true)} absente du dictionnaire", index.Span);
                         dictionary[key] = value;
                         break;
                 }

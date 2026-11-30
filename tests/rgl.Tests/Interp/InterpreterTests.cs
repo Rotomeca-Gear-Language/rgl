@@ -416,6 +416,95 @@ public class InterpreterTests
         Assert.Equal("petit grand autre", run.Output);
     }
 
+    private static readonly string NL = Environment.NewLine;
+
+    private const string Guards = """
+        guard positive(int n): int {
+            if (n < 0) { fail "négatif"; }
+            return n;
+        }
+
+        emit report(Exception e): uint {
+            `{e.message} @ {e.where}` -> console;
+            return 3;
+        }
+
+        emit show(int n): uint {
+            `ok {n}` -> console;
+            return 0;
+        }
+        """;
+
+    [Fact]
+    public void Un_guard_qui_reussit_passe_sa_valeur_a_l_etape_suivante()
+    {
+        var run = Run(Guards + NL + "train 5 |> positive !> [report] |> show;");
+
+        Assert.Equal("ok 5", run.Output);
+        Assert.Equal(0, run.Code);
+    }
+
+    [Fact]
+    public void Un_guard_qui_echoue_lance_son_rail_qui_recoit_l_erreur()
+    {
+        var run = Run(Guards + NL + "train -2 |> positive !> [report] |> show;");
+
+        Assert.Contains("négatif @ ", run.Output);
+        Assert.Equal(3, run.Code);
+    }
+
+    [Fact]
+    public void Un_guard_sans_rail_fait_echouer_le_train()
+    {
+        var run = Run("""
+            guard positive(int n): int {
+                if (n < 0) { fail; }
+                return n;
+            }
+
+            emit show(int n): uint {
+                `ok {n}` -> console;
+                return 0;
+            }
+
+            train -1 |> positive |> show;
+            """);
+
+        Assert.Equal(1, run.Code);
+        Assert.Equal("", run.Output);
+    }
+
+    [Fact]
+    public void Un_guard_qui_en_appelle_un_autre_propage_son_echec()
+    {
+        var run = Run("""
+            guard divide(int a, int b): int {
+                return a / b;
+            }
+
+            guard twice(int a, int b): int {
+                return divide(a, b) * 2;
+            }
+
+            emit report(Exception e): uint {
+                `{e.message}` -> console;
+                return 4;
+            }
+
+            emit show(int n): uint {
+                `{n}` -> console;
+                return 0;
+            }
+
+            gear zero(): int => 0;
+
+            train 8 |> twice(zero()) !> [report] |> show;
+            """);
+
+        Assert.Equal("division entière par zéro", run.Output);
+        Assert.Equal(4, run.Code);
+    }
+
     [Fact]
     public void Un_nœud_non_pris_en_charge_est_signale_sans_planter()
     {
