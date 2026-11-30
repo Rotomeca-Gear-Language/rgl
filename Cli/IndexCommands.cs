@@ -182,7 +182,7 @@ internal static partial class IndexCommands
 
     /// <summary>
     /// <c>rgl run script [-- arguments]</c> : le script de l'index (E164 s'il n'y est pas), lu à sa révision — jamais autrement : l'auteur du gist peut le modifier après la
-    /// vérification, pas la révision —, écrit dans le cache puis compilé et exécuté comme <c>rgl exec</c>, son code de sortie propagé.
+    /// vérification, pas la révision —, écrit dans le cache puis exécuté par l'interpréteur (ni Zig ni C++), son code de sortie propagé.
     /// </summary>
     public static int RunScript(CommandLine commandLine, CliContext context, DiagnosticBag diagnostics)
     {
@@ -209,7 +209,7 @@ internal static partial class IndexCommands
             File.WriteAllText(marker, script.Revision);
         }
 
-        return CliRunner.Build(new CommandLine(CommandKind.Exec, Directory: directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
+        return CliRunner.Build(new CommandLine(CommandKind.Interpret, Directory: directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
     }
 
     // ---- index build ---------------------------------------------------------------------------------------------------------------------------

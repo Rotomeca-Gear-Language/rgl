@@ -20,6 +20,9 @@ internal enum CommandKind
     /// <summary><c>rgl exec</c> : compile puis lance le programme.</summary>
     Exec,
 
+    /// <summary>Exécute le programme avec l'interpréteur, sans C++ ni Zig : ce que fait <c>rgl run</c> d'un script. Pas une commande à part.</summary>
+    Interpret,
+
     /// <summary><c>rgl check</c> : bilan de l'intégration C++.</summary>
     Check,
 

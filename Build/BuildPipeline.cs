@@ -31,13 +31,17 @@ internal enum BuildOutput
 
     /// <summary>Seulement la transpilation, et ce que le compilateur a optimisé ou refusé d'optimiser (<c>--explain-optimizations</c>), rendu en diagnostics.</summary>
     Optimizations,
+
+    /// <summary>Seulement la liaison : l'IR est rendue à l'interpréteur (<c>rgl interpret</c>), rien n'est écrit ni compilé.</summary>
+    Interpret,
 }
 
 /// <summary>Résultat d'un build réussi.</summary>
 /// <param name="CppDirectory">Dossier du cache où le C++ généré est écrit.</param>
 /// <param name="Executable">Binaire produit ; absent avec <c>--emit-cpp</c> et <c>--emit-asm</c>.</param>
 /// <param name="Assembly">Assembleur produit avec <c>--emit-asm</c> ; absent sinon.</param>
-internal sealed record BuildResult(string CppDirectory, string? Executable, string? Assembly = null);
+/// <param name="Program">Le programme lié, rendu seulement pour l'interpréteur.</param>
+internal sealed record BuildResult(string CppDirectory, string? Executable, string? Assembly = null, IrProgram? Program = null);
 
 /// <summary>Chaîne complète d'un build : source RGL → C++ dans le cache → binaire.</summary>
 internal static class BuildPipeline
@@ -75,6 +79,8 @@ internal static class BuildPipeline
         var program = new Binder(diagnostics, manifest?.OverflowFor(profile) ?? OverflowMode.Checked,
             manifest is null ? ProjectManifest.DefaultRecursionLimit : manifest.RecursionLimit, manifest?.Safe ?? false, manifest?.BoundedLoops ?? false, policy).Bind(modules);
         if (program is null) return null;
+
+        if (output == BuildOutput.Interpret) return new BuildResult(cppDirectory, null, Program: program);
 
         var mainCpp = Path.Combine(cppDirectory, "main.cpp");
         var cpp = CppEmitter.Emit(program, project.EntryFile);

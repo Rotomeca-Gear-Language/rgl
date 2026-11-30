@@ -1,0 +1,339 @@
+using Rgl.IR;
+using Rgl.IR.Expressions;
+using Rgl.IR.Symbols;
+using Rgl.IR.Types;
+using Rgl.Text;
+
+namespace Rgl.Interp;
+
+internal sealed partial class Interpreter
+{
+    private object? _Evaluate(IrExpression expression)
+    {
+        switch (expression)
+        {
+            case IrIntegerConstant integer:
+                return (Int128)integer.Value;
+            case IrFloatConstant number:
+                return number.Value;
+            case IrBoolConstant flag:
+                return flag.Value;
+            case IrStringConstant text:
+                return text.Value;
+            case IrNullConstant:
+                return null;
+            case IrVariableReference variable:
+                return _Load(variable.Variable, variable.Span);
+            case IrParameterReference parameter:
+                return _Load(parameter.Parameter, parameter.Span);
+            case IrMove move:
+            {
+                var moved = _Load(move.Source.Variable, move.Span);
+                _frame.Slots.Remove(move.Source.Variable);
+                return moved;
+            }
+            case IrPipelineValue:
+                return _pipeline;
+            case IrSwitchValue switchValue:
+                return _frame.Switches[switchValue.SwitchId];
+            case IrTemplate template:
+                return string.Concat(template.Parts.Select(part => Values.Text(_Evaluate(part))));
+            case IrRead:
+                return _input.ReadLine() ?? "";
+            case IrUnary unary:
+                return _Unary(unary);
+            case IrBinary binary:
+                return _Binary(binary);
+            case IrConversion conversion:
+                return _Convert(conversion);
+            case IrNumericCast cast:
+                return _NumericCast(cast);
+            case IrRetype retype:
+                // La même valeur sous un autre type RGL (marque d'ingot, borne vue comme sa base) : rien ne change à l'exécution.
+                return _Evaluate(retype.Value);
+            case IrConditional conditional:
+                return _Evaluate((bool)_Evaluate(conditional.Condition)! ? conditional.WhenTrue : conditional.WhenFalse);
+            case IrIncrement increment:
+                return _Increment(increment);
+            case IrCall call:
+                return _Call(call);
+            case IrLambda lambda:
+                return _MakeLambda(lambda);
+            case IrGearReference reference:
+                return new RglFunction(null, null, reference.Gear);
+            case IrInvoke invoke:
+                return _Invoke(invoke);
+            case IrEach each:
+                return _Each(each);
+            case IrElementValue:
+                return _element;
+            case IrIndexValue:
+                return (Int128)_elementIndex;
+            case IrAccumulatorValue:
+                return _accumulator;
+            default:
+                if (_TryEvaluateCollection(expression, out var collected)) return collected;
+                throw new InterpreterUnsupportedException(expression.Span, _Describe(expression));
+        }
+    }
+
+    private object? _Load(object symbol, SourceSpan span)
+    {
+        if (_Find(symbol) is { } frame) return frame.Slots[symbol];
+        throw new ProgramStopException("variable lue avant d'avoir une valeur", span);
+    }
+
+    private void _Store(VariableSymbol variable, object? value)
+    {
+        (_Find(variable) ?? _frame).Slots[variable] = value;
+    }
+
+    // ---------------------------------------------------------------- opérateurs
+
+    private object? _Unary(IrUnary unary)
+    {
+        var operand = _Evaluate(unary.Operand);
+        switch (unary.Operator)
+        {
+            case IrUnaryOperator.Not:
+                return !(bool)operand!;
+            case IrUnaryOperator.Negate when operand is double number:
+                return _RoundTo(-number, unary.Type);
+            case IrUnaryOperator.Negate:
+                return _Integer(-(Int128)operand!, unary.Type, unary.Span);
+            default:
+                return Values.Wrap(~(Int128)operand!, _IntegerKind(unary.Type, unary.Span));
+        }
+    }
+
+    private object? _Binary(IrBinary binary)
+    {
+        // and et or n'évaluent leur droite que si la gauche ne décide pas.
+        if (binary.Operator == IrBinaryOperator.And) return (bool)_Evaluate(binary.Left)! && (bool)_Evaluate(binary.Right)!;
+        if (binary.Operator == IrBinaryOperator.Or) return (bool)_Evaluate(binary.Left)! || (bool)_Evaluate(binary.Right)!;
+
+        var left = _Evaluate(binary.Left);
+        var right = _Evaluate(binary.Right);
+        switch (binary.Operator)
+        {
+            case IrBinaryOperator.Concatenate:
+                return (string)left! + (string)right!;
+            case IrBinaryOperator.Equal:
+                return _Equal(left, right);
+            case IrBinaryOperator.Less:
+                return _Compare(left, right) < 0;
+            case IrBinaryOperator.Greater:
+                return _Compare(left, right) > 0;
+            case IrBinaryOperator.LessOrEqual:
+                return _Compare(left, right) <= 0;
+            case IrBinaryOperator.GreaterOrEqual:
+                return _Compare(left, right) >= 0;
+            case IrBinaryOperator.Xor:
+                return (bool)left! ^ (bool)right!;
+        }
+
+        if (left is double || right is double)
+            return _Floating(binary, _ToDouble(left), _ToDouble(right));
+        return _Integers(binary, (Int128)left!, (Int128)right!);
+    }
+
+    private object? _Floating(IrBinary binary, double left, double right) => binary.Operator switch
+    {
+        IrBinaryOperator.Add => _RoundTo(left + right, binary.Type),
+        IrBinaryOperator.Subtract => _RoundTo(left - right, binary.Type),
+        IrBinaryOperator.Multiply => _RoundTo(left * right, binary.Type),
+        IrBinaryOperator.Divide => _RoundTo(left / right, binary.Type),
+        _ => throw new InterpreterUnsupportedException(binary.Span, $"l'opérateur {binary.Operator} sur des flottants"),
+    };
+
+    private object? _Integers(IrBinary binary, Int128 left, Int128 right)
+    {
+        var kind = _IntegerKind(binary.Type, binary.Span);
+        switch (binary.Operator)
+        {
+            case IrBinaryOperator.Add:
+                return _Integer(left + right, binary.Type, binary.Span);
+            case IrBinaryOperator.Subtract:
+                return _Integer(left - right, binary.Type, binary.Span);
+            case IrBinaryOperator.Multiply:
+                return _Integer(left * right, binary.Type, binary.Span);
+            case IrBinaryOperator.Divide:
+                if (right == 0) throw new ProgramStopException("division entière par zéro", binary.OperatorSpan);
+                return _Integer(left / right, binary.Type, binary.Span);
+            case IrBinaryOperator.Remainder:
+                if (right == 0) throw new ProgramStopException("division entière par zéro", binary.OperatorSpan);
+                return left % right;
+            case IrBinaryOperator.BitAnd:
+                return Values.Wrap(left & right, kind);
+            case IrBinaryOperator.BitOr:
+                return Values.Wrap(left | right, kind);
+            case IrBinaryOperator.BitXor:
+                return Values.Wrap(left ^ right, kind);
+            case IrBinaryOperator.ShiftLeft:
+            case IrBinaryOperator.ShiftRight:
+            {
+                var bits = Values.Bits(kind);
+                if (right < 0 || right >= bits)
+                {
+                    if (_overflow == OverflowMode.Checked) throw new ProgramStopException("décalage hors de la largeur du type", binary.OperatorSpan);
+                    right &= bits - 1;
+                }
+                var count = (int)right;
+                return binary.Operator == IrBinaryOperator.ShiftLeft ? Values.Wrap(left << count, kind) : left >> count;
+            }
+            default:
+                throw new InterpreterUnsupportedException(binary.Span, $"l'opérateur {binary.Operator}");
+        }
+    }
+
+    /// <summary>Le résultat d'une opération entière : arrêt si elle déborde en mode <c>checked</c>, sinon réduit modulo 2^n.</summary>
+    private object _Integer(Int128 value, IrType type, SourceSpan span)
+    {
+        var kind = _IntegerKind(type, span);
+        if (Values.Fits(value, kind)) return value;
+        if (_overflow == OverflowMode.Checked) throw new ProgramStopException("débordement d'entier", span);
+        return Values.Wrap(value, kind);
+    }
+
+    private static PrimitiveKind _IntegerKind(IrType type, SourceSpan span) =>
+        type is PrimitiveType { IsInteger: true } primitive
+            ? primitive.Kind
+            : throw new InterpreterUnsupportedException(span, $"un calcul sur le type {type}");
+
+    private static double _RoundTo(double value, IrType type) =>
+        type is PrimitiveType { Kind: PrimitiveKind.Float } ? (float)value : value;
+
+    private static double _ToDouble(object? value) => value is Int128 integer ? (double)integer : (double)value!;
+
+    private static bool _Equal(object? left, object? right) => Composite.Equal(left, right);
+
+    private static int _Compare(object? left, object? right) => (left, right) switch
+    {
+        (Int128 a, Int128 b) => a.CompareTo(b),
+        (string a, string b) => string.CompareOrdinal(a, b),
+        _ => _ToDouble(left).CompareTo(_ToDouble(right)),
+    };
+
+    // ---------------------------------------------------------------- conversions
+
+    /// <summary>Une conversion que le binder a jugée sans perte : un entier s'élargit, un flottant se précise.</summary>
+    private object? _Convert(IrConversion conversion)
+    {
+        var value = _Evaluate(conversion.Operand);
+        switch (conversion.Type)
+        {
+            case PrimitiveType { Kind: PrimitiveKind.Float or PrimitiveKind.Double } target when value is Int128 or double:
+                return _RoundTo(_ToDouble(value), target);
+            case PrimitiveType { IsInteger: true } when value is Int128:
+            case PrimitiveType { Kind: PrimitiveKind.Bool or PrimitiveKind.String }:
+            case NullableType:
+                return value;
+            default:
+                throw new InterpreterUnsupportedException(conversion.Span, $"la conversion vers {conversion.Type}");
+        }
+    }
+
+    /// <summary>
+    /// Un <c>as</c> entre nombres : un entier qui ne tient pas arrête le programme quand le cast est contrôlé, sinon se réduit modulo 2^n ;
+    /// un flottant se tronque vers zéro et arrête toujours le programme s'il sort de l'intervalle ou vaut NaN.
+    /// </summary>
+    private object? _NumericCast(IrNumericCast cast)
+    {
+        var value = _Evaluate(cast.Value);
+        var target = cast.Target;
+        if (target.Kind is PrimitiveKind.Float or PrimitiveKind.Double)
+            return _RoundTo(_ToDouble(value), target);
+        if (!target.IsInteger)
+            throw new InterpreterUnsupportedException(cast.Span, $"le cast vers {target}");
+
+        if (value is double number)
+        {
+            if (double.IsNaN(number) || number <= -9.3e18 && target.Kind != PrimitiveKind.Long || Math.Abs(number) >= 1.9e19)
+                throw new ProgramStopException($"conversion impossible de {Values.Text(number)} en {target}", cast.Span);
+            var truncated = (Int128)Math.Truncate(number);
+            if (!Values.Fits(truncated, target.Kind))
+                throw new ProgramStopException($"conversion impossible de {Values.Text(number)} en {target}", cast.Span);
+            return truncated;
+        }
+
+        var integer = (Int128)value!;
+        if (Values.Fits(integer, target.Kind)) return integer;
+        if (cast.Checked) throw new ProgramStopException($"conversion impossible de {integer} en {target}", cast.Span);
+        return Values.Wrap(integer, target.Kind);
+    }
+
+    private object? _Increment(IrIncrement increment)
+    {
+        var old = _Load(increment.Variable, increment.Span);
+        var step = increment.IsDecrement ? -increment.Step : increment.Step;
+        object updated = old is double number
+            ? _RoundTo(number + step, increment.Type)
+            : _Integer((Int128)old! + step, increment.Type, increment.Span);
+        _Store(increment.Variable, updated);
+        return increment.IsPost ? old : updated;
+    }
+
+    // ---------------------------------------------------------------- appels
+
+    private object? _Call(IrCall call)
+    {
+        var symbol = call.Gear;
+        if (symbol.IsNative || symbol.Async != AsyncMode.None || call.AsResult || symbol.Parameters.Any(p => p.IsMutable || p.IsParams))
+            throw new InterpreterUnsupportedException(call.Span, $"l'appel de « {symbol.Name} »");
+
+        // Les arguments s'évaluent de gauche à droite chez l'appelant ; un défaut omis s'évalue chez l'appelé.
+        var arguments = new object?[call.Arguments.Count];
+        for (var i = 0; i < arguments.Length; i++)
+            if (call.Arguments[i] is not IrOmittedArgument) arguments[i] = _Stored(call.Arguments[i]);
+
+        return _RunGear(symbol, arguments, call.Arguments.Select(a => a is IrOmittedArgument).ToArray(), call.Span);
+    }
+
+    /// <summary>Exécute un gear : un nouveau frame, ses paramètres liés, son corps ; les paramètres omis prennent leur valeur par défaut.</summary>
+    private object? _RunGear(GearSymbol symbol, object?[] arguments, bool[]? omitted, SourceSpan span)
+    {
+        if (!_gears.TryGetValue(symbol, out var gear))
+            throw new InterpreterUnsupportedException(span, $"l'appel de « {symbol.Name} » (gear sans corps)");
+        if (gear.Taps is { Count: > 0 })
+            throw new InterpreterUnsupportedException(span, "un gear qui porte un @tap");
+
+        var limit = _program.RecursionLimit;
+        if (symbol.IsRecursive && limit is { } maximum && _depth >= maximum)
+            throw new ProgramStopException($"profondeur de récursion dépassée (limite {maximum})", span);
+
+        return _RunBody(gear.Overflow ?? _program.Overflow, null, () =>
+        {
+            for (var i = 0; i < arguments.Length; i++)
+            {
+                var parameter = symbol.Parameters[i];
+                _frame.Slots[parameter] = omitted is not null && omitted[i]
+                    ? _Evaluate(gear.Defaults!.First(d => d.Parameter == parameter).Value)
+                    : arguments[i];
+            }
+            var flow = _ExecuteBlock(gear.Body);
+            return flow.Kind == FlowKind.Return ? flow.Value : null;
+        });
+    }
+
+    /// <summary>Exécute <paramref name="body"/> dans un frame neuf (fils de <paramref name="parent"/>), puis rétablit l'état de l'appelant.</summary>
+    private object? _RunBody(OverflowMode overflow, Frame? parent, Func<object?> body)
+    {
+        var callerFrame = _frame;
+        var callerOverflow = _overflow;
+        var callerPipeline = _pipeline;
+        _frame = new Frame { Parent = parent };
+        _overflow = overflow;
+        _depth++;
+        try
+        {
+            return body();
+        }
+        finally
+        {
+            _depth--;
+            _frame = callerFrame;
+            _overflow = callerOverflow;
+            _pipeline = callerPipeline;
+        }
+    }
+}
