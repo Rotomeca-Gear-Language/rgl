@@ -29,7 +29,7 @@ rgl index build            # lit ./packages et ./scripts, écrit ./index.json
 rgl index build depot -o public/index.json
 ```
 
-La moindre erreur n'écrit rien. L'adresse publiée se règle par la variable d'environnement `RGL_INDEX_URL` (`https://rotomeca.github.io/rgl-index/index.json` par défaut).
+La moindre erreur n'écrit rien. L'adresse publiée se règle par la variable d'environnement `RGL_INDEX_URL` (`https://rotomeca-gear-language.github.io/rgl-index/index.json` par défaut).
 
 ## L'action
 

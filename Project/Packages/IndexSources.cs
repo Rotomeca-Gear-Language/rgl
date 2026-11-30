@@ -28,7 +28,7 @@ internal interface IGistSource
 internal sealed class HttpIndexSource : IIndexSource
 {
     /// <summary>L'adresse de l'index publié (GitHub Pages du dépôt d'index).</summary>
-    public const string DefaultUrl = "https://rotomeca.github.io/rgl-index/index.json";
+    public const string DefaultUrl = "https://rotomeca-gear-language.github.io/rgl-index/index.json";
 
     /// <summary>Taille maximale de l'index, en octets.</summary>
     public const int MaxBytes = 5 * 1024 * 1024;
