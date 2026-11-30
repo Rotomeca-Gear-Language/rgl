@@ -5,10 +5,9 @@ on:
   push:
     branches: [main]
 
+# Par défaut, rien d'autre que la lecture : une demande de fusion ne peut ni publier ni écrire.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build:
@@ -29,6 +28,10 @@ jobs:
       - name: Construire rgl
         run: dotnet publish rgl-src/rgl.csproj -c Release -o "$RUNNER_TEMP/rgl"
 
+      # Zig lit les en-têtes C des paquets qui lient du code natif.
+      - name: Installer Zig
+        run: dotnet "$RUNNER_TEMP/rgl/rgl.dll" setup --no-path
+
       - name: Vérifier les entrées et construire l'index
         run: dotnet "$RUNNER_TEMP/rgl/rgl.dll" index build . -o public/index.json
 
@@ -36,10 +39,15 @@ jobs:
         with:
           path: public
 
+  # Seul ce job, et seulement après une fusion sur main, peut publier la page.
   publish:
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

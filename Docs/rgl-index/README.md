@@ -34,3 +34,13 @@ La moindre erreur n'écrit rien. L'adresse publiée se règle par la variable d'
 ## L'action
 
 `.github/workflows/index.yml` (ci-contre) vérifie chaque demande de fusion et publie `index.json` par GitHub Pages à chaque fusion sur `main`. Elle construit `rgl` depuis les sources du dépôt du compilateur (`Rotomeca-Gear-Language/rgl`) avec .NET 10, faute d'une autre distribution ; à adapter si le compilateur est distribué autrement. Pour que la fusion exige ce contrôle, protège `main` (Settings > Branches) : pull request obligatoire et check `build` requis (il n'apparaît dans la liste qu'après un premier run).
+
+## Protéger le CI
+
+Une demande de fusion qui ajoute un paquet ne doit pas pouvoir modifier ce qui la vérifie : GitHub exécute le workflow tel qu'il est dans la branche de la demande. Le workflow réduit donc ses permissions (lecture seule, `pages` et `id-token` réservés au job `publish`, qui ne tourne qu'après une fusion sur `main`) et un fichier `.github/CODEOWNERS` réserve la relecture de `.github/` à un propriétaire :
+
+```
+/.github/ @propriétaire
+```
+
+Dans la protection de `main` : « Require a pull request », « Require review from Code Owners » et le check `build`. Pour que le propriétaire puisse fusionner ses propres demandes, ajoute-le aux acteurs qui peuvent contourner les demandes de relecture (`bypass_pull_request_allowances`).
