@@ -2,8 +2,7 @@ using Rgl.Binding;
 using Rgl.Diagnostics;
 using Rgl.Interp;
 using Rgl.IR;
-using Rgl.Parsing;
-using Rgl.Syntax;
+using Rgl.Project;
 using Rgl.Text;
 
 namespace Rgl.Tests.Interp;
@@ -21,10 +20,11 @@ internal static class Differential
     /// <summary>Lie <paramref name="content"/> et l'exécute ; rend le code de sortie et ce qui est écrit sur la console.</summary>
     public static (int Code, string Output) Run(string content, OverflowMode overflow, uint? recursionLimit, string? input)
     {
+        // Les programmes se lient avec leurs imports (la std : « use <Errors> »), comme un build.
+        using var directory = new Rgl.Tests.TempDirectory();
         var diagnostics = new DiagnosticBag();
-        var tokens = new Lexer(new SourceText("main.rgl", content), diagnostics).Tokenize();
-        var unit = new Parser(tokens, diagnostics).Parse();
-        var program = new Binder(diagnostics, overflow, recursionLimit).Bind(unit);
+        var modules = SourceGraph.Load(new SourceText(Path.Combine(directory.Path, "main.rgl"), content), directory.Path, diagnostics);
+        var program = modules is null ? null : new Binder(diagnostics, overflow, recursionLimit).Bind(modules);
         Assert.True(program is not null, "programme invalide : " + string.Join(", ", diagnostics.Items.Select(d => d.Format("."))));
 
         var output = new StringWriter();

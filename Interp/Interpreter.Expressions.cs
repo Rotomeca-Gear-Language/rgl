@@ -81,6 +81,7 @@ internal sealed partial class Interpreter
                 if (_TryEvaluateCast(expression, out var converted)) return converted;
                 if (_TryEvaluateTemporal(expression, out var temporal)) return temporal;
                 if (_TryEvaluateRegex(expression, out var regex)) return regex;
+                if (_TryEvaluateAsync(expression, out var asynchronous)) return asynchronous;
                 throw new InterpreterUnsupportedException(expression.Span, _Describe(expression));
         }
     }
@@ -299,13 +300,16 @@ internal sealed partial class Interpreter
     private object? _Call(IrCall call, bool raw = false)
     {
         var symbol = call.Gear;
-        if (symbol.IsNative || symbol.Async != AsyncMode.None || symbol.Parameters.Any(p => p.IsParams))
+        if (symbol.IsNative || symbol.Parameters.Any(p => p.IsParams))
             throw new InterpreterUnsupportedException(call.Span, $"l'appel de « {symbol.Name} »");
 
         // Les arguments s'évaluent de gauche à droite chez l'appelant ; un défaut omis s'évalue chez l'appelé.
         var arguments = new object?[call.Arguments.Count];
         for (var i = 0; i < arguments.Length; i++)
             if (call.Arguments[i] is not IrOmittedArgument) arguments[i] = symbol.Parameters[i].IsMutable ? _Evaluate(call.Arguments[i]) : _Stored(call.Arguments[i]);
+
+        if (symbol.Async is AsyncMode.Async or AsyncMode.Fire or AsyncMode.Task)
+            return _Spawn(symbol, arguments, call.Arguments.Select(a => a is IrOmittedArgument).ToArray(), call.Span, startNow: symbol.Async != AsyncMode.Task);
 
         var finals = symbol.Parameters.Any(p => p.IsMutable) ? new object?[arguments.Length] : null;
         var result = _RunGear(symbol, arguments, call.Arguments.Select(a => a is IrOmittedArgument).ToArray(), call.Span, finals);

@@ -204,12 +204,32 @@ internal sealed partial class Interpreter
                 return (Int128)1;
             case IrEmit emit:
                 var emitted = _Evaluate(emit.Call);
+                if (emitted is RglPromise main && !callable) return _RunMain(main);
                 if (perElement && emit.Call.Gear.ReturnType is PrimitiveType { Kind: PrimitiveKind.Void }) return _ContinueElement;
                 return callable ? emitted : emitted is Int128 ? emitted : (Int128)0;
             case IrResume resume:
                 return _Resume(resume, value, callable, perElement);
             default:
                 throw new InterpreterUnsupportedException(path.End.Span, _Describe(path.End));
+        }
+    }
+
+    /// <summary>
+    /// Un emit asynchrone qui termine le train d'entrée : la boucle tourne jusqu'à la fin de sa promesse et de toutes les tâches ; sa valeur est le code de sortie,
+    /// et une erreur s'écrit sur la sortie d'erreur avec le code 1.
+    /// </summary>
+    private object? _RunMain(RglPromise main)
+    {
+        _RunLoop(() => main.Done && _unfinished == 0);
+        switch (main.Outcome)
+        {
+            case RglResult { IsOk: true, Value: Int128 code }:
+                return code;
+            case RglResult { IsOk: false, Value: var error }:
+                _error.WriteLine("rgl : " + Composite.Text(error, false));
+                return (Int128)1;
+            default:
+                return (Int128)0;
         }
     }
 

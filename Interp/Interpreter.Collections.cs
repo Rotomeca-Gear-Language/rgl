@@ -9,7 +9,7 @@ namespace Rgl.Interp;
 internal sealed partial class Interpreter
 {
     /// <summary>Les valeurs « évaluées d'abord » des valeurs de mold en cours de construction, la plus récente en dernier (voir <see cref="IrPart"/>).</summary>
-    private readonly List<Dictionary<IrExpression, object?>> _partScopes = [];
+    private List<Dictionary<IrExpression, object?>> _partScopes = [];
 
     /// <summary>La valeur que lit <see cref="IrTargetValue"/> : celle de la cible d'une affectation composée.</summary>
     private object? _targetValue;
