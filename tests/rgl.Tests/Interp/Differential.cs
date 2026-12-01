@@ -2,7 +2,9 @@ using Rgl.Binding;
 using Rgl.Diagnostics;
 using Rgl.Interp;
 using Rgl.IR;
+using Rgl.Parsing;
 using Rgl.Project;
+using Rgl.Syntax;
 using Rgl.Text;
 
 namespace Rgl.Tests.Interp;
@@ -20,11 +22,21 @@ internal static class Differential
     /// <summary>Lie <paramref name="content"/> et l'exécute ; rend le code de sortie et ce qui est écrit sur la console.</summary>
     public static (int Code, string Output) Run(string content, OverflowMode overflow, uint? recursionLimit, string? input)
     {
-        // Les programmes se lient avec leurs imports (la std : « use <Errors> »), comme un build.
-        using var directory = new Rgl.Tests.TempDirectory();
+        // Un programme qui importe (« use <Errors> ») se lie avec ses imports, comme un build ; les autres sans la std, comme les tests d'émission.
         var diagnostics = new DiagnosticBag();
-        var modules = SourceGraph.Load(new SourceText(Path.Combine(directory.Path, "main.rgl"), content), directory.Path, diagnostics);
-        var program = modules is null ? null : new Binder(diagnostics, overflow, recursionLimit).Bind(modules);
+        IrProgram? program;
+        if (content.Contains("use <", StringComparison.Ordinal) || content.Contains("import ", StringComparison.Ordinal))
+        {
+            using var directory = new Rgl.Tests.TempDirectory();
+            var modules = SourceGraph.Load(new SourceText("main.rgl", content), directory.Path, diagnostics);
+            program = modules is null ? null : new Binder(diagnostics, overflow, recursionLimit).Bind(modules);
+        }
+        else
+        {
+            var tokens = new Lexer(new SourceText("main.rgl", content), diagnostics).Tokenize();
+            var unit = new Parser(tokens, diagnostics).Parse();
+            program = new Binder(diagnostics, overflow, recursionLimit).Bind(unit);
+        }
         Assert.True(program is not null, "programme invalide : " + string.Join(", ", diagnostics.Items.Select(d => d.Format("."))));
 
         var output = new StringWriter();
