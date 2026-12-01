@@ -62,6 +62,12 @@ internal sealed partial class Interpreter
                 throw new GuardFailureException(_Failure(_Evaluate(fail.Error), fail.Span));
             case IrTrainBody body:
                 return new Flow(FlowKind.Return, Value: _RunPath(body.Main, body.StartValue is { } startValue ? _Evaluate(startValue) : null, callable: true));
+            case IrWriteXml writeXml:
+                _WriteXml(writeXml);
+                return Flow.Next;
+            case IrWriteJson writeJson:
+                _WriteJson(writeJson);
+                return Flow.Next;
             case IrWriteFile writeFile:
                 _WriteFile(writeFile);
                 return Flow.Next;

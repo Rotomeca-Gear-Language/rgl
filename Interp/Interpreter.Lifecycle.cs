@@ -25,7 +25,7 @@ internal sealed partial class Interpreter
     {
         if (!_lifecycleVariables.TryGetValue(block, out var variables))
         {
-            variables = [.. block.Statements.OfType<IrVariableDeclaration>().Select(d => d.Variable).Where(v => LifecycleRules.Has(v.Type))];
+            variables = [.. block.Statements.OfType<IrVariableDeclaration>().Select(d => d.Variable).Where(v => LifecycleRules.Has(v.Type) || v.Type is PrimitiveType { Kind: PrimitiveKind.FileStream })];
             _lifecycleVariables[block] = variables;
         }
         return variables;
@@ -51,6 +51,12 @@ internal sealed partial class Interpreter
     /// </summary>
     private void _Close(object? value)
     {
+        if (value is RglStream stream)
+        {
+            stream.Stream?.Dispose();
+            stream.Stream = null;
+            return;
+        }
         if (value is not RglMold mold || !mold.Mold.HasLifecycle || !_closed.Add(mold)) return;
 
         if (mold.Mold.Destructor is { } destructor)

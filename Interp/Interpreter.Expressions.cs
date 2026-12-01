@@ -83,6 +83,9 @@ internal sealed partial class Interpreter
                 if (_TryEvaluateRegex(expression, out var regex)) return regex;
                 if (_TryEvaluateAsync(expression, out var asynchronous)) return asynchronous;
                 if (_TryEvaluateFiles(expression, out var filed)) return filed;
+                if (_TryEvaluateJson(expression, out var json)) return json;
+                if (_TryEvaluateXml(expression, out var xml)) return xml;
+                if (_TryEvaluateMisc(expression, out var misc)) return misc;
                 throw new InterpreterUnsupportedException(expression.Span, _Describe(expression));
         }
     }
@@ -345,9 +348,6 @@ internal sealed partial class Interpreter
     {
         if (!_gears.TryGetValue(symbol, out var gear))
             throw new InterpreterUnsupportedException(span, $"l'appel de « {symbol.Name} » (gear sans corps)");
-        if (gear.Taps is { Count: > 0 })
-            throw new InterpreterUnsupportedException(span, "un gear qui porte un @tap");
-
         var limit = _program.RecursionLimit;
         var isTail = _tailGears.Contains(symbol);
         var counted = symbol.IsRecursive && limit is not null && !isTail;
@@ -367,6 +367,9 @@ internal sealed partial class Interpreter
                     ? _Evaluate(gear.Defaults!.First(d => d.Parameter == parameter).Value)
                     : arguments[i];
             }
+            var taps = gear.Taps ?? [];
+            foreach (var tap in taps.Where(t => !t.IsAfter)) _RunTap(tap, symbol.Parameters.Count > 0 ? _frame.Slots[symbol.Parameters[0]] : null);
+
             object? outcome;
             if (isGuard)
             {
@@ -392,6 +395,9 @@ internal sealed partial class Interpreter
                     _gear = enclosing;
                 }
             }
+            // Un guard qui a échoué n'exécute pas ses taps « after » ; ils ne changent jamais la valeur rendue.
+            if (outcome is not RglGuarded { Failed: true })
+                foreach (var tap in taps.Where(t => t.IsAfter)) _RunTap(tap, outcome is RglGuarded guardedOutcome ? guardedOutcome.Value : outcome);
             if (finals is not null)
                 for (var i = 0; i < finals.Length; i++)
                     if (symbol.Parameters[i].IsMutable) finals[i] = _frame.Slots[symbol.Parameters[i]];

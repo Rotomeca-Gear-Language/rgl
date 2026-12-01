@@ -103,7 +103,9 @@ internal sealed partial class Interpreter
         catch (DecoderFallbackException)
         {
             if (!convert.IsForced) return null;
-            throw _Fail("conversion impossible : ces octets ne sont pas de l'UTF-8 valide", convert.Span, cast: true);
+            const string reason = "les octets ne sont pas de l'UTF-8 valide";
+            if (!_inGuard) throw new ProgramStopException(reason, convert.Span);
+            throw new GuardFailureException(_MakeError(_program.CastError, reason, convert.Span, "", "string"));
         }
     }
 

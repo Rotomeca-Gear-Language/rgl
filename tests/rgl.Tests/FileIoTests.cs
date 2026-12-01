@@ -30,13 +30,14 @@ public class FileIoTests
         var program = modules is null ? null : new Binder(diagnostics).Bind(modules);
         Assert.True(program is not null, "programme invalide : " + string.Join(", ", diagnostics.Items.Where(d => d.Level == DiagnosticLevel.Error).Select(d => d.Format("."))));
 
+        var differential = Rgl.Tests.Interp.Differential.Enabled ? Rgl.Tests.Interp.Differential.Execute(program, null) : ((int Code, string Output)?)null;
         var cpp = Path.Combine(directory.Path, "main.cpp");
         var emitted = CppEmitter.Emit(program, "main.rgl");
         System.IO.File.WriteAllText(cpp, emitted.Code);
         var executable = ZigBuild.CompileProgram(directory.Path, "programme", emitted, cpp,
             Path.Combine(ZigBuild.Runtime, "src", "arguments.cpp"), Path.Combine(ZigBuild.Runtime, "src", "console.cpp"),
             Path.Combine(ZigBuild.Runtime, "src", "file.cpp"), Path.Combine(ZigBuild.Runtime, "src", "json.cpp"));
-        var result = ZigBuild.RunWithInput(executable, null);
+        var result = differential ?? ZigBuild.RunWithInput(executable, null);
         check?.Invoke(work);
         return (result.Code, result.Output.Replace("\r\n", "\n"));
     }

@@ -115,7 +115,7 @@ internal sealed partial class Interpreter
     }
 
     private static string _Where(SourceSpan? span) =>
-        span is { } s ? $" ({s.Source.Path}:{s.StartPosition.Line}:{s.StartPosition.Column})" : "";
+        span is { } s ? $" ({_Position(s)})" : "";
 
     /// <summary>Les variables et paramètres d'un appel de gear, et la valeur des switch en cours.</summary>
     private sealed class Frame

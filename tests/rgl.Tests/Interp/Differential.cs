@@ -39,6 +39,12 @@ internal static class Differential
         }
         Assert.True(program is not null, "programme invalide : " + string.Join(", ", diagnostics.Items.Select(d => d.Format("."))));
 
+        return Execute(program, input);
+    }
+
+    /// <summary>Exécute un programme déjà lié avec l'interpréteur ; rend le code de sortie et ce qui est écrit sur la console (sortie et erreur réunies, comme le fait la comparaison avec un programme compilé).</summary>
+    public static (int Code, string Output) Execute(IrProgram program, string? input)
+    {
         var output = new StringWriter();
         var code = new Interpreter(program, new StringReader(input ?? ""), output, output, ["un argument"]).Run();
         return (code, output.ToString());

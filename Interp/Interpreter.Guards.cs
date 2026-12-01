@@ -50,7 +50,7 @@ internal sealed partial class Interpreter
         return error;
     }
 
-    private static string _Position(SourceSpan span) => $"{span.Source.Path}:{span.StartPosition.Line}:{span.StartPosition.Column}";
+    private static string _Position(SourceSpan span) => $"{Path.GetFileName(span.Source.Path)}:{span.Source.OriginalLine(span.StartPosition.Line)}:{span.StartPosition.Column}";
 
     /// <summary>La valeur vide d'un type : zéro, faux, texte vide, tableau vide, mold dont tous les champs sont vides.</summary>
     private object? _Zero(IrType type) => type switch
