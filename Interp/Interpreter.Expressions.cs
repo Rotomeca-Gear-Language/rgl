@@ -82,6 +82,7 @@ internal sealed partial class Interpreter
                 if (_TryEvaluateTemporal(expression, out var temporal)) return temporal;
                 if (_TryEvaluateRegex(expression, out var regex)) return regex;
                 if (_TryEvaluateAsync(expression, out var asynchronous)) return asynchronous;
+                if (_TryEvaluateFiles(expression, out var filed)) return filed;
                 throw new InterpreterUnsupportedException(expression.Span, _Describe(expression));
         }
     }

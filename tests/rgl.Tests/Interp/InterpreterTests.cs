@@ -505,6 +505,45 @@ public class InterpreterTests
         Assert.Equal(4, run.Code);
     }
 
+    [Fact]
+    public void Un_guard_ecrit_puis_relit_un_fichier_et_un_fichier_absent_suit_le_rail()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "rgl-interp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "a.txt").Replace("\\", "/");
+            var program = $$"""
+                guard ecrire(string chemin): string {
+                    "bonjour" -> raw chemin;
+                    var texte <- raw chemin;
+                    return texte;
+                }
+
+                guard lire(string chemin): string {
+                    var texte <- raw chemin;
+                    return texte;
+                }
+
+                emit montrer(string t): uint {
+                    `lu {t}` -> console;
+                    return 0;
+                }
+
+                train "{{path}}" |> ecrire !> [$ 4] |> montrer;
+                """;
+            var written = Run(program);
+            Assert.Equal((0, "lu bonjour"), (written.Code, written.Output));
+
+            var missing = Run(program.Replace("ecrire !>", "lire !>").Replace(path, path + ".absent"));
+            Assert.Equal(4, missing.Code);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     /// <summary>Un nœud d'IR que l'interpréteur ne connaît pas, pour vérifier comment il le signale.</summary>
     private sealed record UnknownNode(SourceSpan Span) : IR.Expressions.IrExpression(Span, IR.Types.PrimitiveType.Int);
 
