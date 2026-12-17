@@ -78,9 +78,9 @@ internal sealed partial class CppEmitter
                     _TailCall(output, (IrCall)returnStatement.Value!, indent);
                 else if (returnStatement.StopsFold)
                     output.Append(indent).Append("{ ").Append(_foldStop ?? throw new InvalidOperationException("done valeur hors d'une accumulation.")).Append(" = true; return ").Append(_Expression(returnStatement.Value!)).Append("; }\n");
-                else if (returnStatement.IsDone) output.Append(indent).Append("return ").Append(_Done(_Detached(returnStatement.Value!, _Expression(returnStatement.Value!)))).Append(";\n");
+                else if (returnStatement.IsDone) output.Append(indent).Append("return ").Append(_Done(_MovedReturn(returnStatement, _Detached(returnStatement.Value!, _Expression(returnStatement.Value!))))).Append(";\n");
                 // Une coroutine termine sa promesse par co_return : sa valeur, ou « rien » (tout s'est bien passé) pour un gear sans valeur.
-                else if (returnStatement.Value is not null) output.Append(indent).Append(_InCoroutine ? "co_return " : "return ").Append(_Returned(returnStatement.Value)).Append(";\n");
+                else if (returnStatement.Value is not null) output.Append(indent).Append(_InCoroutine ? "co_return " : "return ").Append(_MovedReturn(returnStatement, _Returned(returnStatement.Value))).Append(";\n");
                 else output.Append(indent).Append(_InGuard ? $"return {_GuardSuccess()};\n" : _InCoroutine ? "co_return {};\n" : "return;\n");
                 break;
 
@@ -252,6 +252,13 @@ internal sealed partial class CppEmitter
         output.Append(inner).Append("[[maybe_unused]] ").Append(label).Append("_end: ;\n");
         output.Append(indent).Append("}\n");
     }
+
+    /// <summary>
+    /// Le <c>return</c> (ou <c>done</c>) qui rend le premier paramètre <c>mut</c> d'un guard : déplacé quand tous les appels du guard sont des
+    /// étapes de train sur la valeur du train (<see cref="OwnedReturns"/>), copié sinon. Dans une arène, la valeur passe par <c>detach</c> et reste telle quelle.
+    /// </summary>
+    private string _MovedReturn(IrReturn statement, string text) =>
+        _arenaDepth == 0 && _ownedReturns.Returns.Contains(statement) ? $"std::move({text})" : text;
 
     /// <summary>La valeur d'un <c>return</c> : une variable locale à cycle de vie se déplace dans le résultat d'un guard ou d'une coroutine (un gear ordinaire la rend, Clang la déplace de lui-même), toute autre valeur s'écrit comme elle est.</summary>
     private string _Returned(IrExpression value) =>
