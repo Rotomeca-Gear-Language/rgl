@@ -573,6 +573,37 @@ public class InterpreterTests
         }
     }
 
+    [Fact]
+    public void Les_flottants_s_ecrivent_comme_std_to_chars_fixe_ou_scientifique_le_plus_court()
+    {
+        Assert.Equal("1e+05 0.1 65504.0 1.5e-07 2.0 -4.0 1.1 [1.1, 2.5]", Show("""
+            float f: 1.1;
+            [float] fs: [1.1, 2.5];
+            `{100000.0} {0.1} {65504.0} {0.00000015} {2.0} {-4.0} {f} {fs}` -> console;
+            """));
+    }
+
+    [Fact]
+    public void Un_bloc_cpp_de_la_std_a_son_equivalent_et_un_programme_de_chaines_et_de_maths_s_interprete()
+    {
+        using var directory = new TempDirectory();
+        var diagnostics = new DiagnosticBag();
+        var modules = Rgl.Project.SourceGraph.Load(new SourceText("main.rgl", """
+            gear t(): void {
+                var racine: std.sqrt(16.0);
+                `{'bonjour'.substring(0, 3)} {'a,b,c'.split(',').join('-')} {'été'.toUpper()} {racine ?? 0.0}` -> console;
+            }
+            !train |> t |> done;
+            """), directory.Path, diagnostics);
+        var program = new Binder(diagnostics).Bind(modules!);
+        Assert.True(program is not null, string.Join(" | ", diagnostics.Items.Select(d => d.Message)));
+
+        Assert.Null(Interpreter.UnsupportedNative(program));
+        var output = new StringWriter();
+        Assert.Equal(0, new Interpreter(program, TextReader.Null, output, output, []).Run());
+        Assert.Equal("bon a-b-c éTé 4.0", output.ToString());   // toUpper ne change que l'ASCII, comme le runtime
+    }
+
     /// <summary>Un nœud d'IR que l'interpréteur ne connaît pas, pour vérifier comment il le signale.</summary>
     private sealed record UnknownNode(SourceSpan Span) : IR.Expressions.IrExpression(Span, IR.Types.PrimitiveType.Int);
 

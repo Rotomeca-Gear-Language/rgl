@@ -71,20 +71,46 @@ internal static class Values
         _ => value.ToString() ?? "",
     };
 
-    /// <summary>Le plus court texte qui se relit pareil, avec toujours un point ou un exposant : <c>2.0</c>, <c>0.1</c>, <c>1e+20</c>.</summary>
-    private static string _DoubleText(double number)
+    /// <summary>
+    /// Le texte d'un flottant comme <c>std::to_chars</c> : les plus courts chiffres qui se relisent pareil, en notation fixe ou scientifique selon la plus courte
+    /// (fixe en cas d'égalité), avec un point ou un exposant toujours écrit : <c>2.0</c>, <c>0.1</c>, <c>1e+05</c>, <c>6.5504e+04</c>.
+    /// </summary>
+    public static string FloatText(double number, bool single = false)
     {
         if (double.IsNaN(number)) return "nan";
         if (double.IsPositiveInfinity(number)) return "inf";
         if (double.IsNegativeInfinity(number)) return "-inf";
 
-        var text = number.ToString("R", CultureInfo.InvariantCulture);
-        if (text.Contains('E', StringComparison.Ordinal))
+        var round = single ? ((float)number).ToString("R", CultureInfo.InvariantCulture) : number.ToString("R", CultureInfo.InvariantCulture);
+        var negative = round.StartsWith('-');
+        if (negative) round = round[1..];
+
+        // Les chiffres significatifs et la position de la virgule : valeur = 0.DIGITS × 10^point.
+        var exponent = 0;
+        var e = round.IndexOfAny(['E', 'e']);
+        if (e >= 0)
         {
-            var parts = text.Split('E');
-            var exponent = int.Parse(parts[1], CultureInfo.InvariantCulture);
-            return parts[0] + "e" + (exponent < 0 ? "-" : "+") + Math.Abs(exponent).ToString("00", CultureInfo.InvariantCulture);
+            exponent = int.Parse(round[(e + 1)..], CultureInfo.InvariantCulture);
+            round = round[..e];
         }
-        return text.Contains('.', StringComparison.Ordinal) ? text : text + ".0";
+        var dot = round.IndexOf('.');
+        var integerPart = dot < 0 ? round : round[..dot];
+        var fraction = dot < 0 ? "" : round[(dot + 1)..];
+        var digits = (integerPart + fraction).TrimStart('0');
+        var point = integerPart.Length + exponent - ((integerPart + fraction).Length - (integerPart + fraction).TrimStart('0').Length);
+        digits = digits.TrimEnd('0');
+        if (digits.Length == 0) return negative ? "-0.0" : "0.0";
+
+        var scientific = digits[..1] + (digits.Length > 1 ? "." + digits[1..] : "") + "e" + (point - 1 < 0 ? "-" : "+") + Math.Abs(point - 1).ToString("00", CultureInfo.InvariantCulture);
+        string fixedText;
+        if (point <= 0) fixedText = "0." + new string('0', -point) + digits;
+        else if (point >= digits.Length) fixedText = digits + new string('0', point - digits.Length);
+        else fixedText = digits[..point] + "." + digits[point..];
+
+        var text = fixedText.Length <= scientific.Length ? fixedText : scientific;
+        if (!text.Contains('.', StringComparison.Ordinal) && !text.Contains('e', StringComparison.Ordinal)) text += ".0";
+        return (negative ? "-" : "") + text;
     }
+
+    private static string _DoubleText(double number) => FloatText(number);
 }

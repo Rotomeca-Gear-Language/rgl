@@ -76,7 +76,7 @@ internal sealed partial class Interpreter
                 _Evaluate(expression.Expression);
                 return Flow.Next;
             case IrWrite write:
-                _output.Write(Values.Text(_Evaluate(write.Value)));
+                _output.Write(Composite.TypedText(_Evaluate(write.Value), write.Value.Type, false));
                 return Flow.Next;
             case IrIf conditional:
                 if ((bool)_Evaluate(conditional.Condition)!) return _ExecuteBlock(conditional.Then);

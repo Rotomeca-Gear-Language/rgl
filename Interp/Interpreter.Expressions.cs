@@ -37,7 +37,7 @@ internal sealed partial class Interpreter
             case IrSwitchValue switchValue:
                 return _frame.Switches[switchValue.SwitchId];
             case IrTemplate template:
-                return string.Concat(template.Parts.Select(part => Values.Text(_Evaluate(part))));
+                return string.Concat(template.Parts.Select(part => Composite.TypedText(_Evaluate(part), part.Type, false)));
             case IrRead:
                 return _input.ReadLine() ?? "";
             case IrUnary unary:
@@ -305,8 +305,16 @@ internal sealed partial class Interpreter
     private object? _Call(IrCall call, bool raw = false)
     {
         var symbol = call.Gear;
-        if (symbol.IsNative || symbol.Parameters.Any(p => p.IsParams))
-            throw new InterpreterUnsupportedException(call.Span, $"l'appel de « {symbol.Name} »");
+        if (symbol.IsNative && Intrinsics.Find(symbol) is { } intrinsic)
+        {
+            // Un bloc C++ de la std qui a son équivalent C# : les arguments évalués comme pour un appel ordinaire, puis l'équivalent.
+            var values = call.Arguments.Select(_Stored).ToArray();
+            return intrinsic(new IntrinsicContext(_input, _error, _arguments), values);
+        }
+        if (symbol.IsNative)
+            throw new InterpreterUnsupportedException(call.Span, symbol.InlineCpp is { } block
+                ? $"le bloc C++ de {Path.GetFileName(block.Source.Path)}:{block.StartPosition.Line}"
+                : $"l'appel de « {symbol.Name} »");
 
         // Les arguments s'évaluent de gauche à droite chez l'appelant ; un défaut omis s'évalue chez l'appelé.
         var arguments = new object?[call.Arguments.Count];

@@ -132,7 +132,7 @@ internal sealed partial class Interpreter
     private static string _KindName(JsonElement element) => element.ValueKind switch
     {
         JsonValueKind.String => "une chaîne",
-        JsonValueKind.Number => "un nombre",
+        JsonValueKind.Number => element.GetRawText().AsSpan().IndexOfAny('.', 'e', 'E') >= 0 ? "un nombre" : "un entier",
         JsonValueKind.True or JsonValueKind.False => "un booléen",
         JsonValueKind.Null => "null",
         JsonValueKind.Array => "un tableau",
@@ -151,9 +151,9 @@ internal sealed partial class Interpreter
             case IngotType ingot:
                 return _FromJson(element, ingot.Base, path, span);
             case PrimitiveType { Kind: PrimitiveKind.Bool }:
-                return element.ValueKind is JsonValueKind.True or JsonValueKind.False ? element.GetBoolean() : throw Expected("bool");
+                return element.ValueKind is JsonValueKind.True or JsonValueKind.False ? element.GetBoolean() : throw Expected("un bool");
             case PrimitiveType { Kind: PrimitiveKind.String or PrimitiveKind.MString }:
-                return element.ValueKind == JsonValueKind.String ? element.GetString() : throw Expected("string");
+                return element.ValueKind == JsonValueKind.String ? element.GetString() : throw Expected(type is PrimitiveType { Kind: PrimitiveKind.MString } ? "une mstring" : "une string");
             case PrimitiveType { Kind: PrimitiveKind.Float or PrimitiveKind.Double } real:
                 if (element.ValueKind != JsonValueKind.Number) throw Expected(real.ToString());
                 return _RoundTo(element.GetDouble(), real);

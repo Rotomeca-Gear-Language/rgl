@@ -206,9 +206,9 @@ internal static class CliRunner
         if (result.Program is { } program)
         {
             // Du code natif (C++ à la main, bibliothèque C) a besoin du compilateur C++ : le programme est alors compilé et lancé comme par « rgl exec ».
-            if (program.Natives is { Count: > 0 } || program.Gears.Any(g => g.Symbol.IsNative))
+            if (Interp.Interpreter.UnsupportedNative(program) is { } native)
             {
-                context.Error.WriteLine("note : ce programme utilise du code natif, que l'interpréteur ne sait pas exécuter : il est compilé (rgl exec)");
+                context.Error.WriteLine($"note : ce programme utilise {native}, que l'interpréteur ne sait pas exécuter : il est compilé (rgl exec)");
                 return Build(new CommandLine(CommandKind.Exec, File: commandLine.File, Directory: commandLine.Directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
             }
             return Interpret(program, commandLine.ProgramArgs, context);

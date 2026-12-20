@@ -82,6 +82,8 @@ internal sealed partial class Interpreter
         {
             case null:
                 return code;
+            case ProgramExitException exit:
+                return exit.Code;
             case ProgramStopException stop:
                 _error.WriteLine($"rgl : {stop.Message}{_Where(stop.Span)}");
                 // Le programme compilé s'arrête par abort() : code de sortie 134 (SIGABRT).
@@ -90,6 +92,27 @@ internal sealed partial class Interpreter
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
                 return 1;
         }
+    }
+
+    /// <summary>
+    /// Ce qui empêche d'interpréter le programme : un gear natif sans équivalent C# (C++ à la main, bibliothèque C, bloc <c>cpp</c> d'un fichier du projet ou
+    /// de la std qui n'en a pas), ou <see langword="null"/> si tout s'exécute. Les gears que le programme n'atteint pas ne sont pas liés : ils ne comptent pas.
+    /// </summary>
+    public static string? UnsupportedNative(IrProgram program)
+    {
+        if (program.Natives is { Count: > 0 }) return "une bibliothèque C liée par forge: native";
+        foreach (var gear in program.Gears)
+        {
+            var symbol = gear.Symbol;
+            if (!symbol.IsNative) continue;
+            if (symbol.InlineCpp is { } block)
+            {
+                if (Intrinsics.Find(symbol) is null) return $"le bloc C++ de {Path.GetFileName(block.Source.Path)}:{block.StartPosition.Line}";
+                continue;
+            }
+            return $"le gear natif « {symbol.Name} »";
+        }
+        return null;
     }
 
     private int _RunProgram()

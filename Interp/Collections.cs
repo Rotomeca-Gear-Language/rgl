@@ -158,6 +158,33 @@ internal static class Composite
         }
     }
 
+    /// <summary>
+    /// Le texte d'une valeur dont on connaît le type : un <c>float</c> s'écrit avec ses propres chiffres les plus courts (<c>1.1</c>, pas <c>1.100000023841858</c>),
+    /// aussi dans un tableau, un tuple, un dictionnaire, un mold ou un nullable. Sans flottant à écrire, c'est <see cref="Text"/>.
+    /// </summary>
+    public static string TypedText(object? value, IR.Types.IrType type, bool quoted)
+    {
+        switch (type)
+        {
+            case IR.Types.PrimitiveType { Kind: IR.Types.PrimitiveKind.Float } when value is double number:
+                return Values.FloatText(number, single: true);
+            case IR.Types.NullableType nullable:
+                return value is null ? "null" : TypedText(value, nullable.Inner, quoted);
+            case IR.Types.IngotType ingot:
+                return TypedText(value, ingot.Base, quoted);
+            case IR.Types.ArrayType array when value is List<object?> list:
+                return "[" + string.Join(", ", list.Select(i => TypedText(i, array.Element, true))) + "]";
+            case IR.Types.TupleType tuple when value is RglTuple items:
+                return "(" + string.Join(", ", items.Items.Select((i, k) => TypedText(i, tuple.Elements[k], true))) + ")";
+            case IR.Types.DictionaryType dictionary when value is SortedDictionary<object, object?> entries:
+                return entries.Count == 0 ? "[:]" : "[" + string.Join(", ", entries.Select(e => Text(e.Key, true) + ": " + TypedText(e.Value, dictionary.Value, true))) + "]";
+            case IR.Types.MoldType { Symbol.IsError: false } moldType when value is RglMold mold:
+                return "{" + string.Join(", ", moldType.Symbol.Fields.Select(f => f.Name + ": " + TypedText(mold.Fields[f.Name], f.Type, true))) + "}";
+            default:
+                return Text(value, quoted);
+        }
+    }
+
     /// <summary>Le nombre de caractères Unicode d'un texte (pas d'unités UTF-16).</summary>
     public static int Length(string text)
     {

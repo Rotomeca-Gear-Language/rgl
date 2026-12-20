@@ -201,9 +201,10 @@ internal sealed class DebugAdapter(Stream input, Stream output, CliContext conte
             return;
         }
 
-        if (bound.Natives is { Count: > 0 } || bound.Gears.Any(g => g.Symbol.IsNative))
+        if (Interpreter.UnsupportedNative(bound) is { } native)
         {
-            _Fail(request, "ce programme utilise du code natif, que l'interpréteur ne sait pas exécuter");
+            _Output("stderr", $"{native} : l'interpréteur ne sait pas l'exécuter.\n");
+            _Fail(request, $"ce programme utilise {native}, que l'interpréteur ne sait pas exécuter");
             _Event("terminated");
             return;
         }
