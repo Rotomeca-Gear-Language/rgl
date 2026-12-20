@@ -1,0 +1,113 @@
+# 13. Outils : éditeur, formateur, documentation, tests
+
+## 13.1 L'extension VS Code (`rotomeca.rgl`)
+
+L'extension du dépôt (`editors/vscode`) lance `rgl lsp`. Elle propose :
+
+- coloration syntaxique **et sémantique** (ingot, mold, enum, gear, extension, paramètre, constante, std, obsolète barré) ;
+- **autocomplétion** : noms visibles les plus proches d'abord, membres après `x.` (champs, collections, **extensions
+  applicables**), variantes d'enum, champs d'un mold à la création (obligatoires d'abord), noms de fichiers importés, `use <` ;
+  **imports automatiques** (la proposition ajoute l'`import` ou le `use`) ; annotations après `@` ; en-tête `forge:` ;
+- diagnostics (y compris des fichiers importés), survol (signature, documentation `///`, origine), signature d'appel,
+  définition, définition de type, références, renommage, surlignage, repli, sélection étendue, plan du document, symboles
+  d'espace de travail, hiérarchie d'appels, liens des imports ;
+- **formatage** du document et de la sélection (officiel, sans réglage) ;
+- actions rapides : importer un nom inconnu, retirer un import inutilisé, **organiser les imports**, `description: ''`, `forge: gears` ;
+- indices en ligne : `mut` devant un argument `mut`, le type déduit d'un `var`, les `await` (« peut se suspendre ») ;
+- **éditeur de dataset** en tableau (CodeLens « Éditer le dataset »), valeur de mold suggérée en grisé ;
+- pages **`.paper`** : coloration, diagnostics, complétion des composants et layouts, définition ;
+- **débogage natif** (F5 : compile en debug puis lance lldb/CodeLLDB ou vsdbg ; points d'arrêt dans le `.rgl` et les pages ;
+  noms RGL au lieu des noms C++, valeurs au survol, F11 n'entre pas dans le runtime) ;
+- tâches `rgl` (`compile`, `exec`, `check`), détecteur de problèmes `$rgl`, **explorateur de tests** (`*.test.rgl`) ;
+- commandes de paquets (`rgl add`, `restore`, `update`, `publish`…), nouveau fichier / box / dossier d'outils.
+
+Réglage : `rgl.compilerPath` (un `.dll` est lancé avec `dotnet`). Le serveur analyse le projet **sans Zig** et sans compiler le C++.
+
+## 13.2 Le formateur
+
+```powershell
+rgl format                # les .rgl et .forge du dossier courant
+rgl format src main.rgl   # fichiers ou dossiers choisis
+rgl format --check        # n'écrit rien, échoue s'il reste des fichiers à mettre en forme
+```
+
+Quatre espaces d'indentation, **aucun réglage**. Il travaille sur les jetons et leurs commentaires, vérifie que le résultat
+relit les mêmes jetons (sinon il ne change rien), garde le BOM et les fins de ligne, ne touche pas aux `.paper`, refuse les
+fichiers qui ne se lisent pas jusqu'au bout. Dossiers cachés, `out` et `node_modules` ignorés.
+
+## 13.3 Documenter : les commentaires `///`
+
+Les commentaires `///` (trois barres exactement) sont de la documentation **XML**, lue hors du compilateur : une
+documentation fausse ne fait jamais échouer un build.
+
+```rgl
+/// Double un entier.
+/// <param name="valeur">Le nombre à doubler.</param>
+/// <returns>Le double du nombre.</returns>
+/// <attention niveau="important">Aucun contrôle de débordement ici.</attention>
+gear pure doubler(int valeur): int => valeur * 2;
+```
+
+- Le texte libre au début est le raccourci de `<summary>` (jusqu'à la première balise de section) ; un résumé implicite
+  **et** un `<summary>` : DOC008.
+- Balises : `summary`, `param`, `returns`, `typeparam`, `example`, `see cref`, `fails type="E"` (propre à RGL, sur un
+  guard ou un train), `para`, `code`, `list`… et **vos propres balises**, conservées dans l'export (`doc.custom` en JSON).
+- Le bloc doit être collé à la déclaration (une ligne vide ou un `//` le détache) ; il précède `export`/les annotations.
+- **Plusieurs langues** : `<lang name="fr">…</lang><lang name="en">…</lang>` à la racine du commentaire ; la langue est
+  celle de `CurrentUICulture` de la machine du compilateur (exacte, puis parents `fr-CA` → `fr`, puis `en`, puis le premier bloc).
+
+```rgl
+/// <lang name="fr">
+/// <summary>Double un nombre.</summary>
+/// </lang>
+/// <lang name="en">
+/// <summary>Doubles a number.</summary>
+/// </lang>
+gear doubler(int x): int => x * 2;
+```
+
+| Commande | Effet |
+|---|---|
+| `rgl doc check [fichier] [--strict]` | Vérifie les commentaires du projet (jamais ceux de la std) ; `--strict` : un avertissement fait échouer |
+| `rgl doc build [fichier]` | Écrit `out/docs/api.json` et `api.xml` (les fichiers du projet) |
+
+Contrôles (`DOCxxx`, affichés par `rgl doc check` seulement) : DOC001 XML invalide, DOC002 paramètre inconnu, DOC003 paramètre
+non décrit (notice), DOC004 `cref` non résolu, DOC005 `<returns>` sans valeur, DOC006 balise inconnue, DOC007 `typeparam`
+inconnu, DOC008 doublon, DOC010 `<fails>` mal placé, DOC011 nom public sans résumé (notice), DOC012 attribut manquant.
+**La std est entièrement documentée** et un test le vérifie : toute nouvelle déclaration de la std doit l'être.
+
+## 13.4 Tests
+
+Le module `Test` : `assertTrue`, `assertFalse`, `assertEqual`, `assertNotEqual`, `assertNear`, `assertNull`,
+`assertNotNull`, `failTest`, `test(nom, () => { … })`, `withFixture(setup, test, teardown)`, `benchmark(nom, n, action)`
+et un journal de doublure (`newCallLog`, `recordCall`, `callCount`, `assertCalled`).
+
+Un échec écrit un rapport avec la position de l'appel sur la sortie d'erreur et arrête le programme avec le code **1** ;
+un test réussi sort avec 0. Les fichiers `nom.test.rgl` sont reconnus par l'explorateur de tests de l'extension et
+ne sont jamais le fichier d'entrée d'un dossier ; leurs imports se résolvent depuis la racine du projet.
+
+<!-- test: run -->
+```rgl
+use <Test> only {assertEqual, assertTrue, test};
+
+gear pure doubler(int v): int => v * 2;
+
+emit principal(): uint {
+    test('doubler', () => assertEqual(4, doubler(2)));     // (attendu, obtenu)
+    test('positif', () => assertTrue(doubler(3) > 0, 'doit être positif'));
+    return 0;
+}
+
+!train |> principal;
+```
+```text
+- doubler
+  réussi
+- positif
+  réussi
+```
+
+## 13.5 Observer le build
+
+`--explain-optimizations`, `--explain-vectorization`, `--count-allocations`, `--emit-cpp`, `--emit-asm`, `rgl cache --size`,
+`rgl check` : voir les chapitres 1, 11 et 12.
