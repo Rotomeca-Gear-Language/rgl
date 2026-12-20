@@ -60,6 +60,15 @@ internal sealed partial class CppEmitter
         output.Append(indent).Append("}\n");
     }
 
+    /// <summary>Le rapport d'optimisation d'un guard qui rend son premier paramètre <c>mut</c> : déplacé, ou copié et pourquoi.</summary>
+    private void _NoteOwnedReturn(GearSymbol gear)
+    {
+        if (_ownedReturns.Gears.Contains(gear))
+            _Note(gear.Declaration, "le guard rend son premier paramètre « mut » sans le copier : tous ses appels sont des étapes de train sur la valeur du train");
+        else if (_ownedReturns.Refused.TryGetValue(gear, out var reason))
+            _AddNote(new OptimizationNote(gear.Declaration, true, "le guard copie son premier paramètre « mut » en le rendant", [reason]));
+    }
+
     /// <summary>Le suffixe du corps d'un <c>@task</c> : le gear ordinaire que le gear de ce nom fait exécuter sur le pool.</summary>
     private const string TaskBodySuffix = "_task";
 
@@ -157,6 +166,7 @@ internal sealed partial class CppEmitter
             return;
         }
         output.Append(_Signature(gear.Symbol, gear.Symbol.Async == AsyncMode.Task ? TaskBodySuffix : "")).Append(" {\n");
+        _NoteOwnedReturn(gear.Symbol);
         if (gear.Symbol.IsRecursive && !_tailGears.Contains(gear.Symbol) && _recursionLimit is { } limit)
         {
             _includes.Add("rgl/standard/recursion.hpp");
@@ -191,7 +201,7 @@ internal sealed partial class CppEmitter
             // Une coroutine sans valeur qui atteint la fin de son corps termine sa promesse : « rien » veut dire que tout s'est bien passé.
             if (gear.Symbol.IsCoroutine) output.Append(inner).Append(gear.Symbol.BodyType == PrimitiveType.Void ? "co_return {};\n" : "__builtin_unreachable();\n");
             // Un guard qui atteint la fin de son corps laisse passer son premier paramètre (done implicite).
-            else if (gear.ImplicitDone) output.Append(inner).Append("return ").Append(_Done(_Name(gear.Symbol.Parameters[0]))).Append(";\n");
+            else if (gear.ImplicitDone) output.Append(inner).Append("return ").Append(_Done(_ownedReturns.Gears.Contains(gear.Symbol) ? $"std::move({_Name(gear.Symbol.Parameters[0])})" : _Name(gear.Symbol.Parameters[0]))).Append(";\n");
             else if ((gear.Symbol.Async == AsyncMode.Task ? gear.Symbol.BodyType : gear.Symbol.ReturnType) != PrimitiveType.Void) output.Append(inner).Append("__builtin_unreachable();\n");
             else if (_InGuard) output.Append(inner).Append("return ").Append(_GuardSuccess()).Append(";\n");
         }

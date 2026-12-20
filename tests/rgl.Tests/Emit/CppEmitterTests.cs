@@ -25,7 +25,7 @@ public class CppEmitterTests
     private static string InGear(string body) => "gear test(): void {\n" + body + "\n}\ntrain |> done;";
 
     /// <summary>C++ et composants du runtime de <paramref name="content"/> ; le programme doit être valide.</summary>
-    private static CppProgram EmitProgram(string content, OverflowMode overflow = OverflowMode.Checked, uint? recursionLimit = 200)
+    internal static CppProgram EmitProgram(string content, OverflowMode overflow = OverflowMode.Checked, uint? recursionLimit = 200)
     {
         var diagnostics = new DiagnosticBag();
         var tokens = new Lexer(new SourceText("main.rgl", content), diagnostics).Tokenize();
