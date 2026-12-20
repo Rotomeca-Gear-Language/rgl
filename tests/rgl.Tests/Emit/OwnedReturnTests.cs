@@ -84,6 +84,74 @@ public class OwnedReturnTests
         train |> seed |> grow*<2> |> report;
         """;
 
+    /// <summary>Un point de reprise <c>^1</c> : le train relit la valeur entrant dans l'étape, le retour doit copier.</summary>
+    private const string WithCheckpoint = """
+        gear seed(): [int] => [1];
+
+        guard grow(mut [int] values): [int] {
+            values.push(values.length as int);
+            return values;
+        }
+
+        emit report([int] values): uint {
+            return values.length;
+        }
+
+        train |> seed |> ^1 grow |> ^1<3> |> report;
+        """;
+
+    /// <summary>Une boucle bornée avec rail : l'échec du guard au troisième tour passe par le rail, la valeur déplacée n'est plus relue.</summary>
+    private const string LoopWithRail = """
+        gear seed(): [int] => [1];
+
+        guard grow(mut [int] values): [int] {
+            if (values.length > 2) {
+                fail "trop long";
+            }
+
+            values.push(7);
+            return values;
+        }
+
+        train |> seed |> grow*<!5> !> [$ 99] |> done;
+        """;
+
+    /// <summary>Le même guard deux fois de suite : chaque étape reçoit le résultat de la précédente.</summary>
+    private const string Twice = """
+        gear seed(): [int] => [1];
+
+        guard grow(mut [int] values): [int] {
+            values.push(7);
+            return values;
+        }
+
+        emit report([int] values): uint {
+            return values.length;
+        }
+
+        train |> seed |> grow |> grow |> report;
+        """;
+
+    /// <summary>Un guard qui s'appelle lui-même : récursif, donc appelé hors d'une étape de train.</summary>
+    private const string Recursive = """
+        gear seed(): [int] => [1];
+
+        guard grow(mut [int] values): [int] {
+            if (values.length < 3) {
+                values.push(1);
+                return grow(values);
+            }
+
+            return values;
+        }
+
+        emit report([int] values): uint {
+            return values.length;
+        }
+
+        train |> seed |> grow |> report;
+        """;
+
     [Fact]
     public void Un_guard_de_boucle_qui_rend_son_parametre_mut_le_deplace()
     {
@@ -191,5 +259,41 @@ public class OwnedReturnTests
         Assert.Equal(7, code);
         var report = text.Split('\n').Last(line => line.StartsWith("rgl-compteurs :", StringComparison.Ordinal));
         Assert.Contains("copies_tableaux=0 ", report);
+    }
+
+    [ZigFact]
+    public void Un_point_de_reprise_garde_la_copie_et_le_resultat()
+    {
+        Assert.DoesNotContain("std::move(rgl_p_values)", CppEmitterTests.Emit(WithCheckpoint));
+        Assert.Equal(5, CppEmitterTests.CompileAndRun(WithCheckpoint).Code);   // [1] -> [1, 1] puis trois reprises : 2 + 3
+    }
+
+    [ZigFact]
+    public void Une_boucle_a_rail_deplace_et_le_rail_prend_le_relais()
+    {
+        Assert.Contains("return std::move(rgl_p_values);", CppEmitterTests.Emit(LoopWithRail));
+        Assert.Equal(99, CppEmitterTests.CompileAndRun(LoopWithRail).Code);
+    }
+
+    [ZigFact]
+    public void Le_meme_guard_deux_fois_de_suite_deplace_a_chaque_etape()
+    {
+        Assert.Contains("return std::move(rgl_p_values);", CppEmitterTests.Emit(Twice));
+        Assert.Equal(3, CppEmitterTests.CompileAndRun(Twice).Code);
+    }
+
+    [ZigFact]
+    public void Un_guard_recursif_garde_la_copie()
+    {
+        Assert.DoesNotContain("std::move(rgl_p_values)", CppEmitterTests.Emit(Recursive));
+        Assert.Equal(3, CppEmitterTests.CompileAndRun(Recursive).Code);
+    }
+
+    [Fact]
+    public void Le_rapport_dit_pourquoi_un_guard_appele_directement_copie()
+    {
+        var notes = CppEmitterTests.EmitProgram(AlsoCalledDirectly).Notes;
+
+        Assert.Contains(notes, n => n.Refused && n.Reasons is { Count: > 0 } && n.Reasons[0].Contains("hors d'une étape de train"));
     }
 }

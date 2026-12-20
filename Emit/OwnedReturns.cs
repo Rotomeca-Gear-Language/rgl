@@ -112,6 +112,8 @@ internal static class OwnedReturns
     /// <summary>Le parcours du programme : les appels qui sont des étapes de train sur la valeur du train, et tous les usages de gear.</summary>
     private sealed class Scan(HashSet<IrCall> owned, List<(GearSymbol Gear, IrExpression Site, bool IsCall)> uses)
     {
+        // Ce parcours repose sur le fait que IrWalk n'entre pas dans le corps d'une lambda : _Visit y entre lui-même.
+        // Un appel de guard qui échapperait à ces deux parcours ne serait pas compté, et son retour serait déplacé à tort.
         public void Statement(IrStatement root)
         {
             if (root is IrEntryTrain entry)
