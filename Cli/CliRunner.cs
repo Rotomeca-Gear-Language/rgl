@@ -57,7 +57,7 @@ internal static class CliRunner
           update [adresse]          Monte les dépendances à leur dernière version
           publish [--dry-run]       Vérifie le paquet, puis crée et pousse le tag de sa version
           search [terme]            Cherche un paquet ou un script dans l'index de découverte
-          run <script> [-- args]    Interprète un script de l'index (un gist figé à une révision)
+          run [cible] [-- args]     Interprète un fichier .rgl, un dossier de projet ou un script de l'index (un gist figé à une révision)
           index build [dossier]     Construit index.json depuis packages/*.json et scripts/*.json (pour le dépôt d'index)
           check [fichier.rgl]       Bilan de l'intégration C++ du projet : ce que les liaisons des
                                     bibliothèques C n'ont pas converti, et que le code utilise (E019)
@@ -202,7 +202,15 @@ internal static class CliRunner
             return Failure;
 
         if (result.Program is { } program)
+        {
+            // Du code natif (C++ à la main, bibliothèque C) a besoin du compilateur C++ : le programme est alors compilé et lancé comme par « rgl exec ».
+            if (program.Natives is { Count: > 0 } || program.Gears.Any(g => g.Symbol.IsNative))
+            {
+                context.Error.WriteLine("note : ce programme utilise du code natif, que l'interpréteur ne sait pas exécuter : il est compilé (rgl exec)");
+                return Build(new CommandLine(CommandKind.Exec, File: commandLine.File, Directory: commandLine.Directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
+            }
             return Interpret(program, commandLine.ProgramArgs, context);
+        }
 
         if (output == BuildOutput.Optimizations)
         {

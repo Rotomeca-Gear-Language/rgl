@@ -281,9 +281,9 @@ internal static class CommandLineParser
         var separator = args.ToList().IndexOf("--");
         var before = separator < 0 ? args.Skip(1).ToList() : args.Skip(1).Take(separator - 1).ToList();
         var program = separator < 0 ? new List<string>() : args.Skip(separator + 1).ToList();
-        if (before.Count != 1 || before[0].StartsWith('-'))
+        if (before.Count > 1 || before.Count == 1 && before[0].StartsWith('-'))
         {
-            diagnostics.Error("usage : rgl run <script> [-- arguments]");
+            diagnostics.Error("usage : rgl run [fichier.rgl | dossier | script] [-- arguments]");
             return null;
         }
         return new CommandLine(CommandKind.Run, PackageArguments: before, ProgramArgs: program);
