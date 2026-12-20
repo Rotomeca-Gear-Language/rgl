@@ -60,7 +60,7 @@ internal static class DocCommand
 
         var graph = PackageResolver.ForProject(project, context.CacheRoot, context.Packages, locked: false, load);
         if (graph is null) return CliRunner.Failure;
-        var modules = SourceGraph.Load(source, project.RootDirectory, load, project.Manifest?.Exclude, nativePolicy: new NativePolicy(project.Manifest, project.RootDirectory, graph), packages: PackageContext.For(project, graph));
+        var modules = SourceGraph.Load(source, project.RootDirectory, load, project.Manifest?.Exclude, toolchain: context.Toolchain, nativeCache: Path.Combine(context.CacheRoot, "native"), nativePolicy: new NativePolicy(project.Manifest, project.RootDirectory, graph), packages: PackageContext.For(project, graph));
         if (modules is null) return CliRunner.Failure;
 
         var all = new List<DocEntry>();

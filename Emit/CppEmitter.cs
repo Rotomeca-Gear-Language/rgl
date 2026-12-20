@@ -167,6 +167,9 @@ internal sealed partial class CppEmitter
     /// <summary>Les gears à récursion terminale, écrits en boucle (<see cref="TailCalls"/>).</summary>
     private HashSet<GearSymbol> _tailGears = [];
 
+    /// <summary>Les guards qui rendent leur premier paramètre <c>mut</c> par déplacement, leurs <c>return</c> qui le font, et pourquoi les autres le copient (<see cref="OwnedReturns"/>).</summary>
+    private OwnedReturns.Result _ownedReturns = new([], [], []);
+
     /// <summary>Les optimisations appliquées ou refusées, dans l'ordre où le code est écrit (<see cref="OptimizationNote"/>).</summary>
     private readonly List<OptimizationNote> _notes = [];
 
@@ -208,6 +211,7 @@ internal sealed partial class CppEmitter
         var lastUses = LastUses.Of(program);
         (_moves, _spreadMoves) = (lastUses.Moves, lastUses.Spreads);
         _tailGears = TailCalls.Of(program);
+        _ownedReturns = OwnedReturns.Of(program);
         _bodies = program.Gears.ToDictionary(g => g.Symbol, g => g.Body);
 
         // Les gears sont déclarés d'abord : un gear peut appeler un gear écrit plus bas, ou lui-même,
