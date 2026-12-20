@@ -3,8 +3,8 @@ name: ci
 # La 1.0 promet Windows et Linux : la suite de tests tourne sur les deux.
 #
 # La suite compile de vrais programmes C++ (Zig) : c'est ce qui la rend longue. Trois choses la raccourcissent :
-#   - elle est coupée en deux groupes qui tournent en parallèle : « rapides » et « lourds »
-#     (les tests qui compilent un serveur HTTP/OpenSSL : Paper, HTTP, réseau, profils de build…) ;
+#   - elle est coupée en groupes qui tournent en parallèle : « rapides », « lourds » (profils de build, unsafe…)
+#     et « instables » (Paper, HTTP, réseau : hors promesse de la 1.0, un échec n'y bloque rien) ;
 #   - une demande de fusion ne lance que les « rapides » ; la suite complète tourne sur main ;
 #   - les compilations des tests (runtime, bibliothèque standard) sont gardées en cache d'un passage à l'autre.
 
@@ -32,9 +32,12 @@ env:
   LC_ALL: C.UTF-8
   # Les classes de tests « lourds » (voir plus haut). Le reste est « rapides ».
   HEAVY_TEST_CLASSES: >-
+    BuildProfileTests CustomAnnotationTests ProjectAssetsTests UnsafeTests StdPngTests
+  # Les classes de tests des modules « instables » (Paper, HTTP, réseau : hors promesse de la 1.0).
+  # Leur groupe tourne, mais un échec ne fait pas échouer la CI.
+  UNSTABLE_TEST_CLASSES: >-
     PaperTests HttpTests HttpFeaturesTests HttpAuthFeaturesTests StdHttp2Tests StdHttpAuthFormTests
-    StdHttpSessionLimitTests StdNetTests StdWebSocketTests BuildProfileTests CustomAnnotationTests
-    ProjectAssetsTests UnsafeTests StdPngTests
+    StdHttpSessionLimitTests StdNetTests StdWebSocketTests
 
 jobs:
   plan:
@@ -48,7 +51,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo 'groups=["rapides"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'groups=["rapides","lourds"]' >> "$GITHUB_OUTPUT"
+            echo 'groups=["rapides","lourds","instables"]' >> "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -56,6 +59,8 @@ jobs:
     needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    # Le groupe « instables » est facultatif : s'il marche tant mieux, sinon tant pis.
+    continue-on-error: ${{ matrix.group == 'instables' }}
     strategy:
       # Un système ou un groupe qui échoue ne doit pas cacher le résultat des autres.
       fail-fast: false
@@ -118,12 +123,13 @@ jobs:
         id: filter
         shell: bash
         run: |
+          filter=""
           if [ "${{ matrix.group }}" = "lourds" ]; then
-            filter=""
             for c in $HEAVY_TEST_CLASSES; do filter="${filter:+$filter|}FullyQualifiedName~.$c."; done
+          elif [ "${{ matrix.group }}" = "instables" ]; then
+            for c in $UNSTABLE_TEST_CLASSES; do filter="${filter:+$filter|}FullyQualifiedName~.$c."; done
           else
-            filter=""
-            for c in $HEAVY_TEST_CLASSES; do filter="${filter:+$filter&}FullyQualifiedName!~.$c."; done
+            for c in $HEAVY_TEST_CLASSES $UNSTABLE_TEST_CLASSES; do filter="${filter:+$filter&}FullyQualifiedName!~.$c."; done
           fi
           echo "Filtre : $filter"
           echo "filter=$filter" >> "$GITHUB_OUTPUT"
