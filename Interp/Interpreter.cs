@@ -43,8 +43,10 @@ internal sealed partial class Interpreter
     /// <param name="output">Où <c>-&gt; console</c> écrit.</param>
     /// <param name="error">Où l'arrêt d'un programme est expliqué.</param>
     /// <param name="arguments">Les arguments du programme, sans son nom.</param>
-    public Interpreter(IrProgram program, TextReader input, TextWriter output, TextWriter error, IReadOnlyList<string> arguments)
+    /// <param name="debugger">Le débogueur attaché (points d'arrêt, pas à pas) ; <see langword="null"/> pour une exécution ordinaire.</param>
+    public Interpreter(IrProgram program, TextReader input, TextWriter output, TextWriter error, IReadOnlyList<string> arguments, Debugger? debugger = null)
     {
+        _debugger = debugger;
         _program = program;
         _input = input;
         _output = output;

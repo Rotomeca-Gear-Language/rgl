@@ -118,10 +118,10 @@ internal sealed partial class Interpreter
     /// <summary>L'état de l'interpréteur propre à une coroutine, rangé quand elle cède la main.</summary>
     private sealed record ExecState(Frame Frame, OverflowMode Overflow, object? Pipeline, uint Depth, uint RecursionDepth, bool InGuard, bool Finished, object? Element,
         int ElementIndex, object? Accumulator, bool StopFold, object? MutOut, object? UnionMember, object? TargetValue, object? StepInput, bool PathCallable, GearSymbol? Gear,
-        List<Dictionary<IrExpression, object?>> PartScopes);
+        List<Dictionary<IrExpression, object?>> PartScopes, List<DebugFrame> CallStack);
 
     private ExecState _Capture() => new(_frame, _overflow, _pipeline, _depth, _recursionDepth, _inGuard, _finished, _element, _elementIndex, _accumulator, _stopFold, _mutOut,
-        _unionMember, _targetValue, _stepInput, _pathCallable, _gear, _partScopes);
+        _unionMember, _targetValue, _stepInput, _pathCallable, _gear, _partScopes, _callStack);
 
     private void _Restore(ExecState state)
     {
@@ -143,9 +143,10 @@ internal sealed partial class Interpreter
         _pathCallable = state.PathCallable;
         _gear = state.Gear;
         _partScopes = state.PartScopes;
+        _callStack = state.CallStack;
     }
 
-    private ExecState _FreshState() => new(new Frame(), _program.Overflow, null, 0, 0, false, false, null, 0, null, false, _Unset, null, null, null, false, null, []);
+    private ExecState _FreshState() => new(new Frame(), _program.Overflow, null, 0, 0, false, false, null, 0, null, false, _Unset, null, null, null, false, null, [], []);
 
     /// <summary>
     /// Passe la main de <paramref name="from"/> à <paramref name="to"/> : l'état de l'interpréteur de l'un est rangé, celui de l'autre rétabli. Sauf pour la

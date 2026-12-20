@@ -71,6 +71,7 @@ internal sealed partial class Interpreter
         for (var i = 0; i < path.Steps.Count;)
         {
             var step = path.Steps[i];
+            if (_debugger is not null) _Check(step.Value.Span);
             if (inputs.Count == i) inputs.Add(value);
             value = inputs[i];
 
@@ -112,6 +113,7 @@ internal sealed partial class Interpreter
             }
         }
 
+        if (_debugger is not null) _Check(path.End.Span);
         var saved = _pipeline;
         _pipeline = value;
         try

@@ -55,7 +55,7 @@ internal sealed partial class Interpreter
             var flow = _ExecuteBlock(lambda.Body);
             if (lambda.Parameters.Count > 0 && lambda.Parameters[0].IsMutable) _mutOut = _frame.Slots[lambda.Parameters[0]];
             return flow.Kind == FlowKind.Return ? flow.Value : null;
-        });
+        }, "lambda");
     }
 
     /// <summary>

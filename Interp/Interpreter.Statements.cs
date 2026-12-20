@@ -24,6 +24,7 @@ internal sealed partial class Interpreter
 
     private Flow _Execute(IrStatement statement)
     {
+        if (_debugger is not null && statement is not (IrBlock or IrTrainBody or IrEntryTrain)) _Check(statement.Span);
         try
         {
             return _ExecuteCore(statement);
@@ -164,7 +165,15 @@ internal sealed partial class Interpreter
     {
         if (entry.Arguments is { } arguments)
             _frame.Slots[arguments] = _arguments.Cast<object?>().ToList();
-        return (int)(Int128)_RunPath(entry.Main, entry.StartValue is { } start ? _Evaluate(start) : null, callable: false)!;
+        if (_debugger is not null) _callStack.Add(_NewDebugFrame("train", _frame));
+        try
+        {
+            return (int)(Int128)_RunPath(entry.Main, entry.StartValue is { } start ? _Evaluate(start) : null, callable: false)!;
+        }
+        finally
+        {
+            if (_debugger is not null) _callStack.RemoveAt(_callStack.Count - 1);
+        }
     }
 
     private static string _Describe(object node) => "« " + node.GetType().Name + " »";

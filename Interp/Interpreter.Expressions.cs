@@ -403,7 +403,7 @@ internal sealed partial class Interpreter
                 for (var i = 0; i < finals.Length; i++)
                     if (symbol.Parameters[i].IsMutable) finals[i] = _frame.Slots[symbol.Parameters[i]];
             return outcome;
-        });
+        }, symbol.Name);
         }
         finally
         {
@@ -412,7 +412,7 @@ internal sealed partial class Interpreter
     }
 
     /// <summary>Exécute <paramref name="body"/> dans un frame neuf (fils de <paramref name="parent"/>), puis rétablit l'état de l'appelant.</summary>
-    private object? _RunBody(OverflowMode overflow, Frame? parent, bool inGuard, Func<object?> body)
+    private object? _RunBody(OverflowMode overflow, Frame? parent, bool inGuard, Func<object?> body, string name = "")
     {
         var callerFrame = _frame;
         var callerOverflow = _overflow;
@@ -424,12 +424,14 @@ internal sealed partial class Interpreter
         _inGuard = inGuard;
         _finished = false;
         _depth++;
+        if (_debugger is not null) _callStack.Add(_NewDebugFrame(name, _frame));
         try
         {
             return body();
         }
         finally
         {
+            if (_debugger is not null) _callStack.RemoveAt(_callStack.Count - 1);
             _depth--;
             _frame = callerFrame;
             _overflow = callerOverflow;
