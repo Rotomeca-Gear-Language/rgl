@@ -32,7 +32,6 @@ a.name() -> console;                 // Fichier.Cercle
 
 - **IR** : `IrTypeId(IrType Target)`, type `PrimitiveKind.TypeId`. Pur, sans effet. Pas de nouveau champ dans `IrProgram`.
 - **C++** : même modèle que `symbol` (`symbol.hpp`, `rgl_s_<nom>`). `runtime/include/rgl/standard/type_id.hpp`, en-tête seul, aucun composant : `type_entry { name, size }` et `type_id` = pointeur sur une entrée, comparé par adresse, `constexpr`. L'émetteur range chaque type utilisé dans un dictionnaire `_TypeKey → rgl_t_N` et écrit `inline constexpr rgl::standard::type_entry rgl_t_N{"nom", n};` avant le code, seulement pour ceux que le programme lit. `inline` garde une adresse unique même si le C++ était un jour coupé en unités. `format.hpp` écrit le nom.
-- **Interpréteur** (`Interp/`) : une valeur `RglTypeId` égale par clé, sinon `rgl run` lèvera `InterpreterUnsupportedException`. Le test différentiel le couvre.
 - **Éditeur** : survol de `typeid` et `idOf` dans `KeywordDocumentation` ; type de `idOf<T>()` dans `TypeOf`.
 - **Diagnostic** : **E166** (à confirmer : `E165` est le dernier code de `DiagnosticCodes.cs`) pour `idOf` sans exactement un argument de type, avec une valeur, ou avec `void`.
 
@@ -95,7 +94,6 @@ Implémentation : un dictionnaire de vues vivantes dans `Scope` (racine → vue,
 - **IR** : `IrIs(Subject, Target, View?)`, lu par `IrWalk`, `IrEffects` (sans effet) et `ControlFlow`.
 - **C++** : une vue est un pointeur déclaré dans l'initialiseur du `if` (`if (auto* rgl_vw_N = rgl::standard::get_if<i>(&u); rgl_vw_N != nullptr && …)`) et chaque lecture s'écrit `(*rgl_vw_N)`. Ce choix évite toute déclaration dans une condition et fonctionne à droite d'un `and`. Un accès en `const` pour une vue en lecture. Pour une machina, le test est `type_id` et l'objet s'obtient par le transtypage guardé dans le runtime.
 - **SoA** : une vue **en lecture** sur un élément d'un `soa_array` lit une copie reconstruite (juste, mais sans économie). Une vue `mut` sur un tel élément n'est **pas encore prise en charge** (il faudrait `_PutBack`).
-- **Interpréteur** : à vérifier si ses objets (`RglMold`, `RglUnion`) sont des références .NET : alors une vue est un alias gratuit ; sinon il lui faut un identifiant de place.
 - **Éditeur** : la vue est un jeton `variable` + `readonly` (ou non pour `mut`), son survol dit « vue sur `t` ».
 
 ### Diagnostics (codes à confirmer)

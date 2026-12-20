@@ -6,8 +6,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const vscode = require("vscode");
 const { commandLine } = require("./tasks");
-const { findProject, entryFile, executablePath, chooseDebugger, launchConfiguration, interpreterConfiguration } = require("./debug");
-const { debugAdapterOptions } = require("./server-launch");
+const { findProject, entryFile, executablePath, chooseDebugger, launchConfiguration } = require("./debug");
 const { NameTracker, expressionAt } = require("./debug-names");
 const { findRegions, reactiveNames } = require("./paper-regions");
 
@@ -89,31 +88,8 @@ async function startSession(config, folder, compiler, extensionPath) {
     return undefined;
 }
 
-/**
- * Prépare une session de l'interpréteur : le fichier actif est enregistré, puis la configuration reçoit le fichier `.rgl` du projet. Le serveur de débogage
- * (`rgl debug`, lancé par la fabrique d'adaptateur) lie le programme lui-même : il n'y a rien à compiler.
- */
-async function resolveInterpreterSession(config, folder) {
-    const active = vscode.window.activeTextEditor?.document;
-    if (active?.isDirty) await active.save();
-
-    const start = active?.uri.scheme === "file" ? active.uri.fsPath : folder?.uri.fsPath;
-    const base = { ...config, cwd: config.cwd ?? undefined };
-    const result = interpreterConfiguration(base, start);
-    if ("error" in result) {
-        void vscode.window.showErrorMessage(`RGL : ${result.error}`);
-        return undefined;
-    }
-    return result.configuration;
-}
-
 /** @param {vscode.ExtensionContext} context @param {() => string} compilerPath */
 function registerDebugging(context, compilerPath) {
-    const interpreter = {
-        provideDebugConfigurations: () => [{ type: "rgl-interpreter", request: "launch", name: "Interpréter le programme RGL" }],
-        resolveDebugConfiguration: (folder, config) => resolveInterpreterSession(config, folder),
-    };
-
     const provider = {
         provideDebugConfigurations: () => [{ type: "rgl", request: "launch", name: "Déboguer le programme RGL" }],
         resolveDebugConfiguration: (folder, config) => startSession(config, folder, compilerPath(), context.extensionPath),
@@ -165,17 +141,6 @@ function registerDebugging(context, compilerPath) {
                 return new vscode.EvaluatableExpression(new vscode.Range(position.line, found.start, position.line, found.end), found.text);
             },
         }),
-        // L'interpréteur : `rgl debug` parle le protocole de débogage sur ses flux standard, VS Code le lance comme adaptateur.
-        vscode.debug.registerDebugAdapterDescriptorFactory("rgl-interpreter", {
-            createDebugAdapterDescriptor() {
-                const { command, args, options } = debugAdapterOptions(compilerPath());
-                return new vscode.DebugAdapterExecutable(command, args, options);
-            },
-        }),
-        vscode.debug.registerDebugConfigurationProvider("rgl-interpreter", interpreter, vscode.DebugConfigurationProviderTriggerKind.Initial),
-        vscode.debug.registerDebugConfigurationProvider("rgl-interpreter", interpreter, vscode.DebugConfigurationProviderTriggerKind.Dynamic),
-        vscode.commands.registerCommand("rgl.debugInterpreter", () => vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0],
-            { type: "rgl-interpreter", request: "launch", name: "Interpréter le programme RGL" })),
         vscode.debug.registerDebugConfigurationProvider("rgl", provider, vscode.DebugConfigurationProviderTriggerKind.Initial),
         vscode.debug.registerDebugConfigurationProvider("rgl", provider, vscode.DebugConfigurationProviderTriggerKind.Dynamic),
         vscode.commands.registerCommand("rgl.debug", () => vscode.debug.startDebugging(vscode.workspace.workspaceFolders?.[0],

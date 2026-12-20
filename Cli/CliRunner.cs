@@ -57,7 +57,7 @@ internal static class CliRunner
           update [adresse]          Monte les dépendances à leur dernière version
           publish [--dry-run]       Vérifie le paquet, puis crée et pousse le tag de sa version
           search [terme]            Cherche un paquet ou un script dans l'index de découverte
-          run [cible] [-- args]     Interprète un fichier .rgl, un dossier de projet ou un script de l'index (un gist figé à une révision)
+          run <script> [-- args]    Compile puis exécute un script de l'index (un gist figé à une révision)
           index build [dossier]     Construit index.json depuis packages/*.json et scripts/*.json (pour le dépôt d'index)
           check [fichier.rgl]       Bilan de l'intégration C++ du projet : ce que les liaisons des
                                     bibliothèques C n'ont pas converti, et que le code utilise (E019)
@@ -68,7 +68,6 @@ internal static class CliRunner
           doc build <fichier.rgl>   Écrit la référence de l'API (out/docs/api.json et api.xml)
           doc check <fichier.rgl>   Vérifie les commentaires de documentation (///)
           lsp                       Serveur de langage pour les éditeurs (entrée et sortie standard)
-          debug                     Serveur de débogage (DAP) de l'interpréteur (entrée et sortie standard)
 
         Options de compile et exec :
           -d <dossier>              Prend le fichier .rgl du dossier (sans ses sous-dossiers)
@@ -142,8 +141,7 @@ internal static class CliRunner
             CommandKind.Index => IndexCommands.Build(commandLine, context, diagnostics),
             CommandKind.Run => IndexCommands.RunScript(commandLine, context, diagnostics),
             CommandKind.LanguageServer => LanguageServer.Run(context.Input ?? Stream.Null, context.Output ?? Stream.Null),
-            CommandKind.Debug => new Dap.DebugAdapter(context.Input ?? Stream.Null, context.Output ?? Stream.Null, context).Run(),
-            CommandKind.Compile or CommandKind.Exec or CommandKind.Interpret => Build(commandLine, context, diagnostics),
+            CommandKind.Compile or CommandKind.Exec => Build(commandLine, context, diagnostics),
             _ => throw new UnreachableException(),
         };
 
@@ -194,7 +192,7 @@ internal static class CliRunner
         var project = RglProject.Load(commandLine.File, commandLine.Directory, context.WorkingDirectory, build);
         var profile = _ResolveProfile(commandLine, project?.Manifest, build);
         if (commandLine.CountAllocations) profile = profile.WithCounters();
-        var output = commandLine.Command == CommandKind.Interpret ? BuildOutput.Interpret : commandLine.ExplainOptimizations ? BuildOutput.Optimizations : commandLine.ExplainVectorization ? BuildOutput.Vectorization : commandLine.EmitAsm ? BuildOutput.Assembly : commandLine.EmitCpp ? BuildOutput.Cpp : BuildOutput.Executable;
+        var output = commandLine.ExplainOptimizations ? BuildOutput.Optimizations : commandLine.ExplainVectorization ? BuildOutput.Vectorization : commandLine.EmitAsm ? BuildOutput.Assembly : commandLine.EmitCpp ? BuildOutput.Cpp : BuildOutput.Executable;
         var result = project is null ? null : BuildPipeline.Run(project, context.CacheRoot, output, profile, context.Toolchain, build, context.Packages, commandLine.Locked);
 
         // Un build écrit dans le cache : s'il prend 2 % du disque ou plus, l'utilisateur en est prévenu (W067).
@@ -202,17 +200,6 @@ internal static class CliRunner
         Report(build, context);
         if (result is null)
             return Failure;
-
-        if (result.Program is { } program)
-        {
-            // Du code natif (C++ à la main, bibliothèque C) a besoin du compilateur C++ : le programme est alors compilé et lancé comme par « rgl exec ».
-            if (Interp.Interpreter.UnsupportedNative(program) is { } native)
-            {
-                context.Error.WriteLine($"note : ce programme utilise {native}, que l'interpréteur ne sait pas exécuter : il est compilé (rgl exec)");
-                return Build(new CommandLine(CommandKind.Exec, File: commandLine.File, Directory: commandLine.Directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
-            }
-            return Interpret(program, commandLine.ProgramArgs, context);
-        }
 
         if (output == BuildOutput.Optimizations)
         {
@@ -259,27 +246,6 @@ internal static class CliRunner
         var known = manifest?.Profiles is { Count: > 0 } declared ? string.Join(", ", declared.Keys.Prepend("size").Prepend("release").Prepend("debug")) : "debug, release, size";
         diagnostics.Error($"profil « {name} » inconnu (profils : {known})");
         return BuildProfile.Debug;
-    }
-
-    /// <summary>
-    /// <c>rgl run</c> : exécute le programme lié avec l'interpréteur. Un nœud qu'il ne connaît pas encore est signalé comme
-    /// une limite de l'interpréteur (pas comme une erreur du programme), avec sa position.
-    /// </summary>
-    private static int Interpret(IR.IrProgram program, IReadOnlyList<string> args, CliContext context)
-    {
-        var input = context.Input is { } stream ? new StreamReader(stream) : Console.In;
-        try
-        {
-            return new Interp.Interpreter(program, input, context.Out, context.Error, args).Run();
-        }
-        catch (Interp.InterpreterUnsupportedException e)
-        {
-            context.Out.Flush();
-            var position = e.Span.StartPosition;
-            context.Error.WriteLine($"erreur : {e.Message} ({Path.GetFileName(e.Span.Source.Path)}:{position.Line}:{position.Column})");
-            context.Error.WriteLine("  = aide : l'interpréteur ne gère pas encore tout le langage");
-            return Failure;
-        }
     }
 
     /// <summary>Lance le programme compilé sur la console courante et propage son code de sortie.</summary>

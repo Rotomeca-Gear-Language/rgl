@@ -177,34 +177,15 @@ internal static partial class IndexCommands
         return true;
     }
 
-    /// <summary>
-    /// Ce que <c>rgl run</c> interprète sur place : rien (le projet du dossier courant), un chemin qui finit par <c>.rgl</c>, qui contient un séparateur, ou
-    /// <c>.</c>/<c>..</c>. Un nom nu reste un script de l'index.
-    /// </summary>
-    private static (string? File, string? Directory)? _LocalTarget(CommandLine commandLine, CliContext context)
-    {
-        if (commandLine.PackageArguments.Count == 0) return (null, context.WorkingDirectory);
-
-        var argument = commandLine.PackageArguments[0];
-        var path = Path.GetFullPath(argument, context.WorkingDirectory);
-        var isPath = argument.EndsWith(".rgl", StringComparison.OrdinalIgnoreCase) || argument is "." or ".." || argument.Contains('/') || argument.Contains('\\');
-        if (!isPath) return null;
-        return Directory.Exists(path) ? (null, path) : (path, null);
-    }
-
     /// <summary>Le dossier où est écrit un script : <c>&lt;cache&gt;/gists/&lt;id&gt;/&lt;révision&gt;</c>.</summary>
     private static string _ScriptDirectory(CliContext context, IndexScript script) => Path.Combine(context.CacheRoot, "gists", script.Gist, script.Revision);
 
     /// <summary>
     /// <c>rgl run script [-- arguments]</c> : le script de l'index (E164 s'il n'y est pas), lu à sa révision — jamais autrement : l'auteur du gist peut le modifier après la
-    /// vérification, pas la révision —, écrit dans le cache puis exécuté par l'interpréteur (ni Zig ni C++), son code de sortie propagé.
+    /// vérification, pas la révision —, écrit dans le cache puis compilé et exécuté comme <c>rgl exec</c>, son code de sortie propagé.
     /// </summary>
     public static int RunScript(CommandLine commandLine, CliContext context, DiagnosticBag diagnostics)
     {
-        // Un fichier .rgl, un dossier de projet (ou rien : le dossier courant) s'interprète sur place ; seul un nom nu est un script de l'index.
-        if (_LocalTarget(commandLine, context) is { } local)
-            return CliRunner.Build(new CommandLine(CommandKind.Interpret, File: local.File, Directory: local.Directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
-
         if (Load(context, diagnostics) is not { } index) return CliRunner.Failure;
         var name = commandLine.PackageArguments[0];
         if (index.FindScript(name) is not { } script)
@@ -228,7 +209,7 @@ internal static partial class IndexCommands
             File.WriteAllText(marker, script.Revision);
         }
 
-        return CliRunner.Build(new CommandLine(CommandKind.Interpret, Directory: directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
+        return CliRunner.Build(new CommandLine(CommandKind.Exec, Directory: directory, ProgramArgs: commandLine.ProgramArgs), context, diagnostics);
     }
 
     // ---- index build ---------------------------------------------------------------------------------------------------------------------------

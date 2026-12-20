@@ -353,9 +353,6 @@ public class CppEmitterTests
     /// </summary>
     internal static (int Code, string Output) CompileAndRun(string content, OverflowMode overflow = OverflowMode.Checked, uint? recursionLimit = 200, string? input = null)
     {
-        // RGL_INTERPRET=1 : les mêmes programmes passent par l'interpréteur au lieu de Zig. C'est le test différentiel : le C++ compilé fait foi.
-        if (Rgl.Tests.Interp.Differential.Enabled) return Rgl.Tests.Interp.Differential.Run(content, overflow, recursionLimit, input);
-
         using var output = new TempDirectory();
         var main = Path.Combine(output.Path, "main.cpp");
         File.WriteAllText(main, EmitProgram(content, overflow, recursionLimit).Code);

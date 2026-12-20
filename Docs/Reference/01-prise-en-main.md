@@ -85,7 +85,7 @@ rgl <commande> [options]
 | `rgl compile <fichier.rgl>` | Compile, écrit l'exécutable dans `<projet>/out/debug/` (ou `out/release/`) et affiche « Exécutable écrit dans … » |
 | `rgl exec <fichier.rgl>` | Compile puis exécute ; le code de sortie du programme est celui de `rgl` |
 | `rgl exec <fichier.rgl> -- a b` | Idem, en transmettant `a` et `b` au programme (paramètre `args` du train d'entrée) |
-| `rgl run <script> [-- args]` | **Interprète** (sans Zig ni C++) un script de l'index de découverte, figé à une révision |
+| `rgl run <script> [-- args]` | **Compile puis exécute** un script de l'index de découverte, figé à une révision |
 
 Options de `compile` et `exec` :
 

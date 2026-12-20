@@ -527,6 +527,7 @@ public class PackageIndexTests
     [Theory]
     [InlineData("search", "a", "b")]
     [InlineData("search", "-x")]
+    [InlineData("run")]
     [InlineData("run", "a", "b")]
     [InlineData("run", "--release")]
     [InlineData("index")]

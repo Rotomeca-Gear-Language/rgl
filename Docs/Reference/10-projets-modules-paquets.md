@@ -164,6 +164,6 @@ avertissement DOC bloque la publication**), exige un arbre git propre, un tag li
 
 ### Scripts de l'index
 
-`rgl run <script> [-- args]` **interprète** (sans Zig ni C++) un script de l'index de découverte : un gist figé à une
+`rgl run <script> [-- args]` **compile puis exécute** (comme `rgl exec`) un script de l'index de découverte : un gist figé à une
 **révision**, qui ne contient que des `.rgl`, des `.forge` et un `rgl.json` (dépendances de l'index seulement). Le compilateur
 écrit lui-même son manifeste avec `no-cpp` et `no-trust` : ni C++ ni `@trusted` (E164 sinon).

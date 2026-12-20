@@ -20,17 +20,11 @@ internal enum CommandKind
     /// <summary><c>rgl exec</c> : compile puis lance le programme.</summary>
     Exec,
 
-    /// <summary>Exécute le programme avec l'interpréteur, sans C++ ni Zig : ce que fait <c>rgl run</c> d'un script. Pas une commande à part.</summary>
-    Interpret,
-
     /// <summary><c>rgl check</c> : bilan de l'intégration C++.</summary>
     Check,
 
     /// <summary><c>rgl doc build</c> ou <c>rgl doc check</c> : la documentation <c>///</c> du projet.</summary>
     Doc,
-
-    /// <summary><c>rgl debug</c> : serveur du protocole de débogage (DAP) de l'interpréteur, sur l'entrée et la sortie standard.</summary>
-    Debug,
 
     /// <summary><c>rgl lsp</c> : serveur de langage pour les éditeurs, sur l'entrée et la sortie standard.</summary>
     LanguageServer,
@@ -238,10 +232,8 @@ internal static class CommandLineParser
                 return ParsePackage(PackageAction.Publish, args, diagnostics);
             case "lsp":
                 return ParseNoArguments(CommandKind.LanguageServer, args, diagnostics);
-            case "debug":
-                return ParseNoArguments(CommandKind.Debug, args, diagnostics);
             default:
-                diagnostics.Error($"commande inconnue « {args[0]} » (commandes : init, setup, compile, exec, run, add, remove, restore, tree, outdated, update, publish, search, index, check, cache, descriptor, doc, format, precast, lsp, debug)");
+                diagnostics.Error($"commande inconnue « {args[0]} » (commandes : init, setup, compile, exec, run, add, remove, restore, tree, outdated, update, publish, search, index, check, cache, descriptor, doc, format, precast, lsp)");
                 return null;
         }
     }
@@ -286,9 +278,9 @@ internal static class CommandLineParser
         var separator = args.ToList().IndexOf("--");
         var before = separator < 0 ? args.Skip(1).ToList() : args.Skip(1).Take(separator - 1).ToList();
         var program = separator < 0 ? new List<string>() : args.Skip(separator + 1).ToList();
-        if (before.Count > 1 || before.Count == 1 && before[0].StartsWith('-'))
+        if (before.Count != 1 || before[0].StartsWith('-'))
         {
-            diagnostics.Error("usage : rgl run [fichier.rgl | dossier | script] [-- arguments]");
+            diagnostics.Error("usage : rgl run <script> [-- arguments]");
             return null;
         }
         return new CommandLine(CommandKind.Run, PackageArguments: before, ProgramArgs: program);

@@ -21,15 +21,6 @@ internal static class StdHarness
         File.WriteAllText(Path.Combine(directory.Path, "main.rgl"), main);
         var project = RglProject.Load("main.rgl", null, directory.Path, diagnostics)!;
         var cache = Path.Combine(Path.GetTempPath(), "rgl-tests-cache");
-        if (Rgl.Tests.Interp.Differential.Enabled)
-        {
-            // RGL_INTERPRET=1 : le même programme, exécuté par l'interpréteur au lieu de Zig.
-            var program = BuildPipeline.Run(project, cache, BuildOutput.Interpret, BuildProfile.Debug, null, diagnostics)?.Program;
-            Assert.True(program is not null, string.Join("\n", diagnostics.Items.Select(d => d.Format("."))));
-            var interpreted = Rgl.Tests.Interp.Differential.Execute(program, input);
-            Assert.Equal(expectedCode, interpreted.Code);
-            return interpreted.Output.Replace("\r\n", "\n");
-        }
         var built = BuildPipeline.Run(project, cache, BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache), diagnostics);
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(d => d.Format("."))));
         var result = ZigBuild.RunWithInput(built.Executable!, input, "un argument");
