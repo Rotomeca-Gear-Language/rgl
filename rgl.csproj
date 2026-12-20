@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Rgl</RootNamespace>
-    <Version>0.0.1</Version>
+    <Version>0.0.2</Version>
     <PackageLicenseExpression>EUPL-1.2</PackageLicenseExpression>
     <!-- Publié (avec -r <rid>), le compilateur est précompilé : sans cela, le JIT de .NET coûte la moitié d'un build
          (analyse et liaison d'un petit programme : 515 ms -> 287 ms). Sans effet sur « dotnet build ». -->

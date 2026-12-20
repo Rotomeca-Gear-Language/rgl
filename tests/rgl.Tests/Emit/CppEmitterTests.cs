@@ -933,8 +933,9 @@ public class CppEmitterTests
     {
         var result = CompileAndRun(CollectionTrain);
 
-        Assert.Equal((0, "[1, 2, 3, 4] 9 30 9 [\"Alix\"] [5] [\"Alix\": 12, \"Bob\": 30, \"Zoé\": 7] 30 false (1, \"un\") 1 un {nom: \"rouge\", membres: [\"a\", \"b\"]}"),
-            (result.Code, result.Output));
+        // Deux assertions : sur du texte, xunit montre la position de la première différence.
+        Assert.Equal(0, result.Code);
+        Assert.Equal("[1, 2, 3, 4] 9 30 9 [\"Alix\"] [5] [\"Alix\": 12, \"Bob\": 30, \"Zoé\": 7] 30 false (1, \"un\") 1 un {nom: \"rouge\", membres: [\"a\", \"b\"]}", result.Output);
     }
 
     [ZigFact]

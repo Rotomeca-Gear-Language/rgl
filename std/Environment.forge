@@ -41,7 +41,7 @@ gear getEnv(string name): string? => cpp {
     #include <windows.h>
     #else
     #include <stdlib.h>
-    extern char** environ;
+    extern "C" char** environ;
     #endif
 
     #if defined(_WIN32)
@@ -103,7 +103,7 @@ gear setEnv(string name, string value): bool => cpp {
     #include <windows.h>
     #else
     #include <stdlib.h>
-    extern char** environ;
+    extern "C" char** environ;
     #endif
 
     #if defined(_WIN32)
@@ -153,7 +153,7 @@ gear _environmentList(): [string] => cpp {
     #include <windows.h>
     #else
     #include <stdlib.h>
-    extern char** environ;
+    extern "C" char** environ;
     #endif
 
     #if defined(_WIN32)

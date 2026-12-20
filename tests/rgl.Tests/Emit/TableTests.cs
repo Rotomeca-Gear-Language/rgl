@@ -50,16 +50,19 @@ public class TableTests
     public void Un_dictionnaire_a_cles_entieres_negatives_se_lit_par_cle()
     {
         // Les clés vont de -97 (i = 99) à 200 (i = 0) en désordre croissant d'écriture : lire quelques-unes, présentes et absentes.
-        var code = CppEmitterTests.CompileAndRun($$"""
+        // Le résultat est écrit sur la sortie : sous Linux, un code de sortie ne dépasse pas 255.
+        var result = CppEmitterTests.CompileAndRun($$"""
             const [int:int] d: [{{IntegerKeys(100)}}];
             emit run(): uint {
-                return (d[-97] * 1000 + d[200] * 100 + (d.has(-98) ? 1 : 0) + d.length) as uint;
+                long v: d[-97] * 1000 + d[200] * 100 + (d.has(-98) ? 1 : 0) + d.length;
+                `{v}` -> console;
+                return 0;
             }
             !train |> run;
-            """).Code;
+            """);
 
         // -97 → i = 99 ; 200 → i = 0 ; -98 absent ; longueur 100.
-        Assert.Equal(99 * 1000 + 0 * 100 + 0 + 100, code);
+        Assert.Equal((0, (99 * 1000 + 0 * 100 + 0 + 100).ToString()), (result.Code, result.Output));
     }
 
     [ZigFact]
@@ -82,18 +85,21 @@ public class TableTests
     public void Un_dataset_de_cent_entrees_se_lit_par_identifiant()
     {
         var entries = string.Join("\n", Enumerable.Range(0, 100).Select(i => $"    c{i}: {{nom: 'Carte {i}', puissance: {i * 3 % 17}}},"));
-        var code = CppEmitterTests.CompileAndRun($$"""
+        // Le résultat est écrit sur la sortie : sous Linux, un code de sortie ne dépasse pas 255.
+        var result = CppEmitterTests.CompileAndRun($$"""
             mold Carte { string nom; int puissance; }
             dataset Cartes of Carte {
             {{entries}}
             }
             emit run(): uint {
                 const Carte a: Cartes.c42.get();
-                return (a.puissance * 1000 + Cartes.length) as uint;
+                long v: a.puissance * 1000 + Cartes.length;
+                `{v}` -> console;
+                return 0;
             }
             !train |> run;
-            """).Code;
+            """);
 
-        Assert.Equal(42 * 3 % 17 * 1000 + 100, code);
+        Assert.Equal((0, (42 * 3 % 17 * 1000 + 100).ToString()), (result.Code, result.Output));
     }
 }

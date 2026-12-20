@@ -88,13 +88,17 @@ public class LoopFusionTests
     public void Le_resultat_est_celui_de_deux_boucles()
     {
         // f(i) = (7i + 3) % 1000 pour i de 0 à 9 : 3, 10, 17, 24, 31, 38, 45, 52, 59, 66 ; g : 2x + 1 ; h : x + 5 ; somme = 2 * 345 + 10 + 50 = 750.
-        Assert.Equal(750, CppEmitterTests.CompileAndRun(Program("""
+        // Le résultat est écrit sur la sortie : sous Linux, un code de sortie ne dépasse pas 255.
+        var result = CppEmitterTests.CompileAndRun(Program("""
             [int] a: [0..<10] ||> f;
             [int] b: a ||> g;
             [int] c: b ||> h;
             long s: c |+> 0 with add;
-            return s as uint;
-            """)).Code);
+            `{s}` -> console;
+            return 0;
+            """));
+
+        Assert.Equal((0, "750"), (result.Code, result.Output));
     }
 
     [ZigFact]

@@ -145,6 +145,17 @@ jobs:
             ${{ runner.temp }}/rgl-tmp/rgl-tests-runtime
           key: tests-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('runtime/**', 'std/**', 'Build/Toolchain/**', 'tools/toolchain.json') }}
 
+      # Un échec de compilation C++ d'un test n'affiche que « le C++ généré ne compile pas » :
+      # le détail de Clang est dans build.log, que l'on garde pour le lire.
+      - name: Journaux de compilation C++
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ runner.os }}-${{ matrix.group }}
+          path: ${{ runner.temp }}/rgl-tmp/rgl-tests-cache/projets/*/build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Les résultats servent à lire un échec sans refaire tourner la suite.
       - name: Résultats des tests
         if: always()
