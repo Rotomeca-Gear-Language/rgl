@@ -1,8 +1,12 @@
 name: ci
 
 # La 1.0 promet Windows et Linux : la suite de tests tourne sur les deux.
-# Linux n'avait jamais exécuté le runtime POSIX (fork/poll, sockets, terminal) avant ce workflow :
-# un premier passage rouge est attendu, il sert à trouver ce qu'il reste à corriger.
+#
+# La suite compile de vrais programmes C++ (Zig) : c'est ce qui la rend longue. Trois choses la raccourcissent :
+#   - elle est coupée en deux groupes qui tournent en parallèle : « rapides » et « lourds »
+#     (les tests qui compilent un serveur HTTP/OpenSSL : Paper, HTTP, réseau, profils de build…) ;
+#   - une demande de fusion ne lance que les « rapides » ; la suite complète tourne sur main ;
+#   - les compilations des tests (runtime, bibliothèque standard) sont gardées en cache d'un passage à l'autre.
 
 on:
   pull_request:
@@ -14,10 +18,11 @@ on:
 permissions:
   contents: read
 
-# Un nouveau passage sur la même branche annule le précédent.
+# Un nouveau passage sur la même demande de fusion annule le précédent. Sur main, jamais :
+# un passage annulé n'enregistrerait pas son cache.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: "1"
@@ -25,17 +30,38 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
   # Les messages du compilateur sont en français : la suite ne doit pas dépendre de la langue de la machine.
   LC_ALL: C.UTF-8
+  # Les classes de tests « lourds » (voir plus haut). Le reste est « rapides ».
+  HEAVY_TEST_CLASSES: >-
+    PaperTests HttpTests HttpFeaturesTests HttpAuthFeaturesTests StdHttp2Tests StdHttpAuthFormTests
+    StdHttpSessionLimitTests StdNetTests StdWebSocketTests BuildProfileTests CustomAnnotationTests
+    ProjectAssetsTests UnsafeTests StdPngTests
 
 jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+    steps:
+      - id: plan
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo 'groups=["rapides"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'groups=["rapides","lourds"]' >> "$GITHUB_OUTPUT"
+          fi
+
   test:
-    name: tests (${{ matrix.os }})
+    name: tests ${{ matrix.group }} (${{ matrix.os }})
+    needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
-      # Un système qui échoue ne doit pas cacher le résultat de l'autre.
+      # Un système ou un groupe qui échoue ne doit pas cacher le résultat des autres.
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        group: ${{ fromJSON(needs.plan.outputs.groups) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -62,21 +88,69 @@ jobs:
         working-directory: tools
         run: dotnet run fetch-tools.cs
 
+      # Les tests écrivent leurs compilations dans le dossier temporaire (rgl-tests-cache, rgl-tests-runtime) :
+      # on le place dans un dossier connu pour pouvoir le garder en cache.
+      - name: Dossier temporaire des tests
+        shell: bash
+        run: |
+          d="$RUNNER_TEMP/rgl-tmp"
+          mkdir -p "$d"
+          echo "TMPDIR=$d" >> "$GITHUB_ENV"
+          echo "TEMP=$d" >> "$GITHUB_ENV"
+          echo "TMP=$d" >> "$GITHUB_ENV"
+
+      # Chaque objet du cache porte l'empreinte de ce qui l'a produit : un vieil objet resservi ne peut pas être faux.
+      - name: Restaurer les compilations des tests
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/rgl-tmp/rgl-tests-cache
+            ${{ runner.temp }}/rgl-tmp/rgl-tests-runtime
+          key: tests-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('runtime/**', 'std/**', 'Build/Toolchain/**', 'tools/toolchain.json') }}
+          restore-keys: |
+            tests-${{ runner.os }}-${{ matrix.group }}-
+
       - name: Construire
         run: dotnet build rgl.slnx --configuration Debug
+
+      - name: Choisir les tests du groupe
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ matrix.group }}" = "lourds" ]; then
+            filter=""
+            for c in $HEAVY_TEST_CLASSES; do filter="${filter:+$filter|}FullyQualifiedName~.$c."; done
+          else
+            filter=""
+            for c in $HEAVY_TEST_CLASSES; do filter="${filter:+$filter&}FullyQualifiedName!~.$c."; done
+          fi
+          echo "Filtre : $filter"
+          echo "filter=$filter" >> "$GITHUB_OUTPUT"
 
       - name: Tests
         run: >
           dotnet test rgl.slnx --configuration Debug --no-build
-          --logger "trx;LogFileName=tests-${{ runner.os }}.trx"
+          --filter "${{ steps.filter.outputs.filter }}"
+          --logger "trx;LogFileName=tests-${{ runner.os }}-${{ matrix.group }}.trx"
           --results-directory test-results
+
+      # Enregistré même si des tests échouent : les compilations réussies servent au passage suivant.
+      - name: Enregistrer les compilations des tests
+        if: always() && steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/rgl-tmp/rgl-tests-cache
+            ${{ runner.temp }}/rgl-tmp/rgl-tests-runtime
+          key: tests-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('runtime/**', 'std/**', 'Build/Toolchain/**', 'tools/toolchain.json') }}
 
       # Les résultats servent à lire un échec sans refaire tourner la suite.
       - name: Résultats des tests
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tests-${{ runner.os }}
+          name: tests-${{ runner.os }}-${{ matrix.group }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 14
