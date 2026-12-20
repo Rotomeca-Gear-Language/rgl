@@ -59,8 +59,6 @@ jobs:
     needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
-    # Le groupe « instables » est facultatif : s'il marche tant mieux, sinon tant pis.
-    continue-on-error: ${{ matrix.group == 'instables' }}
     strategy:
       # Un système ou un groupe qui échoue ne doit pas cacher le résultat des autres.
       fail-fast: false
@@ -134,12 +132,22 @@ jobs:
           echo "Filtre : $filter"
           echo "filter=$filter" >> "$GITHUB_OUTPUT"
 
+      # Le groupe « instables » est facultatif : un échec devient un avertissement (étape suivante), le job reste vert.
       - name: Tests
+        id: tests
+        continue-on-error: ${{ matrix.group == 'instables' }}
         run: >
           dotnet test rgl.slnx --configuration Debug --no-build
           --filter "${{ steps.filter.outputs.filter }}"
           --logger "trx;LogFileName=tests-${{ runner.os }}-${{ matrix.group }}.trx"
           --results-directory test-results
+
+      - name: Avertir des tests instables en échec
+        if: steps.tests.outcome == 'failure' && matrix.group == 'instables'
+        shell: bash
+        run: |
+          echo "::warning title=Tests instables (${{ runner.os }})::Des tests de modules instables (Paper, HTTP, réseau) ont échoué : sans effet sur la CI, voir l'artefact tests-${{ runner.os }}-instables."
+          echo "### ⚠️ Tests instables en échec (${{ runner.os }})" >> "$GITHUB_STEP_SUMMARY"
 
       # Enregistré même si des tests échouent : les compilations réussies servent au passage suivant.
       - name: Enregistrer les compilations des tests
@@ -154,7 +162,7 @@ jobs:
       # Un échec de compilation C++ d'un test n'affiche que « le C++ généré ne compile pas » :
       # le détail de Clang est dans build.log, que l'on garde pour le lire.
       - name: Journaux de compilation C++
-        if: failure()
+        if: failure() || steps.tests.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: build-logs-${{ runner.os }}-${{ matrix.group }}
