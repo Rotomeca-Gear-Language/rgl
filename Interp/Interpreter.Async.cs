@@ -53,8 +53,11 @@ internal sealed class RglPromise
 }
 
 /// <summary>Un minuteur : à son échéance, sa promesse se termine.</summary>
-internal sealed class Timer(long deadline, long sequence, RglPromise promise)
+internal sealed class Timer(long deadline, long sequence, RglPromise promise, Func<object?>? work = null)
 {
+    /// <summary>Le travail (lecture d'un fichier, processus) dont le résultat termine la promesse ; <see langword="null"/> pour un simple <c>sleep</c>.</summary>
+    public Func<object?>? Work { get; } = work;
+
     /// <summary>L'échéance, en ticks de <see cref="Stopwatch"/>.</summary>
     public long Deadline { get; } = deadline;
 
@@ -287,7 +290,7 @@ internal sealed partial class Interpreter
             var wait = (next.Deadline - Stopwatch.GetTimestamp()) * 1000 / Stopwatch.Frequency;
             if (wait > 0) Thread.Sleep((int)Math.Min(wait, int.MaxValue));
             _timers.Remove(next);
-            next.Promise.Complete(null);
+            next.Promise.Complete(next.Work?.Invoke());
         }
     }
 

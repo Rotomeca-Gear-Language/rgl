@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using Rgl.IR.Expressions;
 using Rgl.IR.Statements;
+using Rgl.IR.Symbols;
 using Rgl.IR.Types;
 using Rgl.Text;
 
@@ -188,34 +189,59 @@ internal sealed partial class Interpreter
         var executable = (string)_Evaluate(spawn.Executable)!;
         var arguments = spawn.Arguments.Select(a => (string)_Evaluate(a)!).ToList();
         var result = (ResultType)spawn.Type;
-        var failure = ((MoldType)result.Error).Symbol;
+        var outcome = _RunProcess(executable, arguments, spawn.Options);
 
-        RglResult Failed(string kind, string message)
+        if (outcome.Failure is { } kind)
         {
+            var failure = ((MoldType)result.Error).Symbol;
             var error = new RglMold(failure);
             foreach (var field in failure.Fields)
                 error.Fields[field.Name] = field.Name == "kind" && field.Type is EnumType type
                     ? new RglEnum(type.Symbol, type.Symbol.Variants.First(v => v.Name == kind).Index)
-                    : field.Name == "message" ? message : _Zero(field.Type);
+                    : field.Name == "message" ? outcome.Message : _Zero(field.Type);
             return new RglResult(false, error);
         }
+        return new RglResult(true, _ProcessResult(((MoldType)result.Value).Symbol, outcome));
+    }
 
+    /// <summary>Ce qu'un processus a donné : un échec (<c>ExecNotFound</c>, <c>PermissionDenied</c>, <c>Timeout</c>, <c>IoError</c>) et son message, ou son code de sortie et ses sorties.</summary>
+    private sealed record ProcessOutcome(string? Failure, string Message, int ExitCode, string Output, string Error);
+
+    private RglMold _ProcessResult(MoldSymbol mold, ProcessOutcome outcome)
+    {
+        var value = new RglMold(mold);
+        foreach (var field in mold.Fields)
+        {
+            value.Fields[field.Name] = field.Name switch
+            {
+                "exitCode" => (Int128)outcome.ExitCode,
+                "stdout" => outcome.Output,
+                "stderr" => outcome.Error,
+                _ => _Zero(field.Type),
+            };
+        }
+        return value;
+    }
+
+    /// <summary>Lance le programme, l'attend (jusqu'au délai) et rend ce qu'il a écrit. Un programme RGL ne relance pas <c>rgl</c>.</summary>
+    private static ProcessOutcome _RunProcess(string executable, List<string> arguments, SpawnOptions options)
+    {
         var name = Path.GetFileName(executable).ToLowerInvariant();
         if (name is "rgl" or "rgl.exe")
-            return Failed("PermissionDenied", "un programme RGL ne relance pas rgl : cette décision reste à l'humain");
+            return new ProcessOutcome("PermissionDenied", "un programme RGL ne relance pas rgl : cette décision reste à l'humain", 0, "", "");
 
         var start = new ProcessStartInfo(executable)
         {
-            RedirectStandardOutput = spawn.Options.Output != SpawnOutput.Inherit,
-            RedirectStandardError = spawn.Options.Error != SpawnOutput.Inherit,
+            RedirectStandardOutput = options.Output != SpawnOutput.Inherit,
+            RedirectStandardError = options.Error != SpawnOutput.Inherit,
             RedirectStandardInput = true,
             UseShellExecute = false,
-            WorkingDirectory = spawn.Options.WorkingDirectory ?? "",
+            WorkingDirectory = options.WorkingDirectory ?? "",
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        foreach (var (key, value) in spawn.Options.Environment) start.Environment[key] = value;
+        foreach (var (key, value) in options.Environment) start.Environment[key] = value;
 
         Process process;
         try
@@ -224,33 +250,23 @@ internal sealed partial class Interpreter
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            return Failed(e.NativeErrorCode is 2 or 3 ? "ExecNotFound" : e.NativeErrorCode == 5 ? "PermissionDenied" : "IoError", e.Message);
+            return new ProcessOutcome(e.NativeErrorCode is 2 or 3 ? "ExecNotFound" : e.NativeErrorCode == 5 ? "PermissionDenied" : "IoError", e.Message, 0, "", "");
         }
 
         using (process)
         {
             process.StandardInput.Close();
-            var output = spawn.Options.Output == SpawnOutput.Inherit ? null : process.StandardOutput.ReadToEndAsync();
-            var error = spawn.Options.Error == SpawnOutput.Inherit ? null : process.StandardError.ReadToEndAsync();
-            if (spawn.Options.TimeoutMs > 0 && !process.WaitForExit((int)spawn.Options.TimeoutMs))
+            var output = options.Output == SpawnOutput.Inherit ? null : process.StandardOutput.ReadToEndAsync();
+            var error = options.Error == SpawnOutput.Inherit ? null : process.StandardError.ReadToEndAsync();
+            if (options.TimeoutMs > 0 && !process.WaitForExit((int)options.TimeoutMs))
             {
                 process.Kill(true);
-                return Failed("Timeout", $"le programme ne s'est pas terminé en {spawn.Options.TimeoutMs} ms");
+                return new ProcessOutcome("Timeout", $"le programme ne s'est pas terminé en {options.TimeoutMs} ms", 0, "", "");
             }
             process.WaitForExit();
-
-            var value = new RglMold(((MoldType)result.Value).Symbol);
-            foreach (var field in value.Mold.Fields)
-            {
-                value.Fields[field.Name] = field.Name switch
-                {
-                    "exitCode" => (Int128)process.ExitCode,
-                    "stdout" => spawn.Options.Output == SpawnOutput.Pipe && output is not null ? output.Result : "",
-                    "stderr" => spawn.Options.Error == SpawnOutput.Pipe && error is not null ? error.Result : "",
-                    _ => _Zero(field.Type),
-                };
-            }
-            return new RglResult(true, value);
+            return new ProcessOutcome(null, "", process.ExitCode,
+                options.Output == SpawnOutput.Pipe && output is not null ? output.Result : "",
+                options.Error == SpawnOutput.Pipe && error is not null ? error.Result : "");
         }
     }
 }

@@ -544,6 +544,35 @@ public class InterpreterTests
         }
     }
 
+    [Fact]
+    public void Un_gear_async_ecrit_puis_relit_un_fichier_et_un_fichier_absent_donne_une_erreur()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "rgl-interp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "a.txt").Replace("\\", "/");
+            var run = Run($$"""
+                @async
+                emit principal(): uint {
+                    await writeAsync('{{path}}', 'bonjour');
+                    var lu: await readAsync('{{path}}');
+                    var absent: await readAsync('{{path}}.absent');
+                    string genre: match (absent) { ok v |> 'ok'; err e |> `{e.kind}`; };
+                    `{lu ?? ''} {genre}` -> console;
+                    return 0;
+                }
+                !train |> principal;
+                """);
+
+            Assert.Equal((0, "bonjour IoError"), (run.Code, run.Output));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     /// <summary>Un nœud d'IR que l'interpréteur ne connaît pas, pour vérifier comment il le signale.</summary>
     private sealed record UnknownNode(SourceSpan Span) : IR.Expressions.IrExpression(Span, IR.Types.PrimitiveType.Int);
 
