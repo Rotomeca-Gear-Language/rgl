@@ -119,6 +119,7 @@ internal enum DocAction
 /// <param name="Output">Avec <c>rgl descriptor</c> : le fichier à écrire ; la sortie standard par défaut.</param>
 /// <param name="Includes">Avec <c>rgl descriptor</c> : des dossiers où chercher ce que l'en-tête inclut (<c>-I</c>).</param>
 /// <param name="ExplainOptimizations">Avec <c>--explain-optimizations</c> : s'arrête après la transpilation et dit quelles optimisations ont été faites (parcours fondus, accumulateur déplacé, récursion terminale en boucle…) et lesquelles ont été refusées, avec la raison.</param>
+/// <param name="Timings">Avec <c>--timings</c> : le temps de chaque phase du build est écrit à la fin (lecture, liaison, C++, runtime, programme, édition de liens).</param>
 /// <param name="CountAllocations">Avec <c>--count-allocations</c> : le programme compté écrit sur la sortie d'erreur, en s'arrêtant, le nombre de ses blocs de mémoire et de ses copies profondes (profil <c>&lt;nom&gt;-compteurs</c>).</param>
 /// <param name="ExplainVectorization">Avec <c>compile --explain-vectorization</c> : s'arrête après avoir compilé avec les optimisations de release et dit quelles boucles Clang vectorise, et pourquoi pas les autres.</param>
 /// <param name="Profile">Le profil demandé par <c>--debug</c>, <c>--release</c>, <c>--release=size</c> ou <c>--profile nom</c> ; <see langword="null"/> pour le profil par défaut (<c>debug</c>).</param>
@@ -147,6 +148,7 @@ internal sealed record CommandLine(
     bool Web = false,
     bool ExplainVectorization = false,
     bool CountAllocations = false,
+    bool Timings = false,
     bool ExplainOptimizations = false,
     string? Profile = null,
     IReadOnlyList<string>? Paths = null,
@@ -636,6 +638,7 @@ internal static class CommandLineParser
         var emitAsm = false;
         var explainVectorization = false;
         var countAllocations = false;
+        var timings = false;
         var explainOptimizations = false;
         var release = false;
         var locked = false;
@@ -681,6 +684,9 @@ internal static class CommandLineParser
                     break;
                 case "--count-allocations":
                     countAllocations = true;
+                    break;
+                case "--timings":
+                    timings = true;
                     break;
                 case "--locked":
                     locked = true;
@@ -739,6 +745,6 @@ internal static class CommandLineParser
             return null;
         }
 
-        return new CommandLine(command, file, directory, emitCpp, programArgs, release, emitAsm, ExplainVectorization: explainVectorization, Profile: profileName, CountAllocations: countAllocations, ExplainOptimizations: explainOptimizations, Locked: locked);
+        return new CommandLine(command, file, directory, emitCpp, programArgs, release, emitAsm, ExplainVectorization: explainVectorization, Profile: profileName, CountAllocations: countAllocations, Timings: timings, ExplainOptimizations: explainOptimizations, Locked: locked);
     }
 }

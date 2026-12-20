@@ -151,24 +151,50 @@ internal sealed class ZigToolchain : ICompilerToolchain, IWebAssemblyToolchain
     public ToolchainResult BuildExecutable(string mainCpp, string executable, BuildProfile profile, IReadOnlySet<RuntimeComponent> components, string? icon, IReadOnlyList<CLibrary>? natives = null)
     {
         var log = new StringBuilder();
+        var phases = new List<(string Phase, TimeSpan Time)>();
+        var clock = Stopwatch.StartNew();
+        ToolchainResult Failed() => new(false, log.ToString(), phases);
         var needed = _WithDependencies(components);
 
         var objects = new List<string>();
         foreach (var component in needed.Order())
         {
             var obj = _EnsureRuntimeObject(log, component, profile, exceptions: component == RuntimeComponent.Native);
-            if (obj is null) return new ToolchainResult(false, log.ToString());
+            if (obj is null) return Failed();
             objects.Add(obj);
         }
+        phases.Add(("objets du runtime", clock.Elapsed));
 
-        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
-        List<string> arguments =
+        // Le programme se compile à part (un objet), puis se lie avec ceux du runtime : Zig garde l'objet dans son cache tant que le C++ et ses en-têtes ne changent pas.
+        clock.Restart();
+        var precompiled = _EnsurePrecompiledHeader(log, profile, natives);
+        phases.Add(("en-tête précompilé du runtime", clock.Elapsed));
+
+        clock.Restart();
+        var programObject = Path.Combine(Path.GetDirectoryName(mainCpp)!, "main." + profile.Name + ".o");
+        List<string> compilation =
         [
             "c++", .. CompileFlags(profile), "-target", _target,
             "-I" + Path.Combine(_runtime, "include"),
             "-isystem", Path.Combine(_runtime, "third_party", "ctre"),
             .. _NativeIncludes(natives),
-            mainCpp, .. objects,
+        ];
+        var compiled = precompiled is not null && _Step(log, [.. compilation, .. _UsePrecompiledHeader(precompiled), "-c", mainCpp, "-o", programObject]);
+        // Un en-tête précompilé qui ne convient pas ne doit jamais empêcher de compiler : le même C++, sans lui.
+        if (!compiled)
+        {
+            if (precompiled is not null) log.Append("(compilation sans l'en-tête précompilé)\n");
+            compiled = _Step(log, [.. compilation, "-c", mainCpp, "-o", programObject]);
+        }
+        phases.Add(("compilation du programme", clock.Elapsed));
+        if (!compiled) return Failed();
+
+        clock.Restart();
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        List<string> arguments =
+        [
+            "c++", .. CompileFlags(profile), "-target", _target,
+            programObject, .. objects,
             .. _NativeLinkInputs(natives),
             .. LinkFlags(profile),
             "-o", executable,
@@ -203,10 +229,11 @@ internal sealed class ZigToolchain : ICompilerToolchain, IWebAssemblyToolchain
         {
             var script = Path.ChangeExtension(icon, ".rc");
             File.WriteAllText(script, $"1 ICON \"{Path.GetFileName(icon)}\"\n");
-            arguments.Insert(arguments.IndexOf(mainCpp) + 1, script);
+            arguments.Insert(arguments.IndexOf(programObject) + 1, script);
         }
 
         var linked = _Step(log, arguments);
+        phases.Add(("édition de liens", clock.Elapsed));
         if (linked)
         {
             try
@@ -223,7 +250,7 @@ internal sealed class ZigToolchain : ICompilerToolchain, IWebAssemblyToolchain
         if (linked && _openSsl is not null && _target.Contains("windows") && needed.Contains(RuntimeComponent.HttpTls))
             foreach (var dll in Directory.GetFiles(Path.Combine(_openSsl, "bin"), "*.dll"))
                 File.Copy(dll, Path.Combine(Path.GetDirectoryName(executable)!, Path.GetFileName(dll)), overwrite: true);
-        return new ToolchainResult(linked, log.ToString());
+        return new ToolchainResult(linked, log.ToString(), phases);
     }
 
     /// <inheritdoc/>
@@ -478,16 +505,108 @@ internal sealed class ZigToolchain : ICompilerToolchain, IWebAssemblyToolchain
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes($"{_version}|{_target}|{string.Join(' ', CompileFlags(profile, exceptions))}|{string.Join(' ', extra ?? [])}"));
+        hash.AppendData(_HeadersDigest());
+        hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(_runtime, source).Replace('\\', '/')));
+        hash.AppendData(File.ReadAllBytes(source));
+        return Convert.ToHexStringLower(hash.GetHashAndReset())[..16];
+    }
 
-        var headers = Directory.GetFiles(Path.Combine(_runtime, "include"), "*", SearchOption.AllDirectories);
-        foreach (var file in headers.Order(StringComparer.Ordinal).Prepend(source))
+    private byte[]? _headersDigest;
+
+    /// <summary>
+    /// L'empreinte de tous les en-têtes du runtime : chemins et contenus. Elle ne se calcule qu'une fois par chaîne de compilation, car chaque composant
+    /// et l'en-tête précompilé en ont besoin, et relire ces fichiers à chaque fois coûtait plus que ce qu'on gagnait à ne pas recompiler.
+    /// </summary>
+    private byte[] _HeadersDigest()
+    {
+        if (_headersDigest is not null) return _headersDigest;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var file in Directory.GetFiles(Path.Combine(_runtime, "include"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(_runtime, file).Replace('\\', '/')));
             hash.AppendData(File.ReadAllBytes(file));
         }
-
-        return Convert.ToHexStringLower(hash.GetHashAndReset())[..16];
+        return _headersDigest = hash.GetHashAndReset();
     }
+
+    /// <summary>
+    /// Les en-têtes du runtime que presque tout programme inclut, dans un seul en-tête précompilé. Les autres (HTTP, JSON, XML, expressions régulières,
+    /// asynchrone, tables Unicode…) pèsent trop pour qu'on les lise pour rien et restent à la charge des programmes qui s'en servent. Le C++ généré
+    /// n'inclut toujours que ce dont il a besoin : l'en-tête précompilé ne fait que lui éviter d'analyser ces fichiers, et ceux de la bibliothèque standard
+    /// qu'ils tirent, à chaque compilation.
+    /// </summary>
+    private static readonly string[] _precompiledHeaders =
+    [
+        "<cstdint>",
+        "\"rgl/standard/memory.hpp\"", "\"rgl/standard/string.hpp\"", "\"rgl/standard/array.hpp\"", "\"rgl/standard/format.hpp\"",
+        "\"rgl/standard/console.hpp\"", "\"rgl/standard/exception.hpp\"", "\"rgl/standard/union.hpp\"", "\"rgl/standard/nullable.hpp\"",
+        "\"rgl/standard/dictionary.hpp\"", "\"rgl/standard/tuple.hpp\"", "\"rgl/standard/function.hpp\"", "\"rgl/standard/soa.hpp\"",
+        "\"rgl/standard/range.hpp\"", "\"rgl/standard/arithmetic.hpp\"", "\"rgl/standard/cast.hpp\"", "\"rgl/standard/position.hpp\"",
+        "\"rgl/standard/loop.hpp\"", "\"rgl/standard/convert.hpp\"",
+    ];
+
+    /// <summary>
+    /// L'en-tête précompilé du runtime pour la cible, le profil et les définitions du programme, construit s'il n'est pas déjà dans le cache ;
+    /// <see langword="null"/> si Clang n'en a pas voulu (le programme se compile alors sans lui). Il est rangé sous une empreinte des en-têtes du runtime,
+    /// de la version de Zig, de la cible et des options : les anciens, d'une autre empreinte, sont supprimés.
+    /// </summary>
+    private string? _EnsurePrecompiledHeader(StringBuilder log, BuildProfile profile, IReadOnlyList<CLibrary>? natives)
+    {
+        // Les définitions (-D) des bibliothèques natives font partie de la compilation : l'en-tête doit être construit avec les mêmes.
+        var definitions = _NativeIncludes(natives).Where(f => f.StartsWith("-D", StringComparison.Ordinal)).ToArray();
+        var header = string.Join('\n', _precompiledHeaders.Select(h => "#include " + h)) + "\n";
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.UTF8.GetBytes($"{_version}|{_target}|{string.Join(' ', CompileFlags(profile))}|{string.Join(' ', definitions)}|{header}"));
+        hash.AppendData(_HeadersDigest());
+        var key = Convert.ToHexStringLower(hash.GetHashAndReset())[..16];
+
+        var profileDirectory = Path.Combine(_cacheRoot, "pch", _target, profile.Name);
+        var directory = Path.Combine(profileDirectory, key);
+        var pch = Path.Combine(directory, "rgl.pch");
+        if (File.Exists(pch)) return pch;
+
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var source = Path.Combine(directory, "rgl.hpp");
+            File.WriteAllText(source, header);
+            var building = pch + ".tmp-" + Guid.NewGuid().ToString("N")[..8];
+            try
+            {
+                if (!_Step(log, ["c++", .. CompileFlags(profile), "-target", _target, "-I" + Path.Combine(_runtime, "include"), "-isystem", Path.Combine(_runtime, "third_party", "ctre"),
+                        .. definitions, "-fpch-validate-input-files-content", "-x", "c++-header", source, "-o", building]))
+                    return null;
+                try
+                {
+                    File.Move(building, pch);
+                }
+                catch (IOException) when (File.Exists(pch))
+                {
+                    // Un autre build l'a terminé en même temps : on garde le sien.
+                }
+            }
+            finally
+            {
+                if (File.Exists(building)) File.Delete(building);
+            }
+
+            // Un en-tête précompilé pèse une quinzaine de Mo : ceux des anciennes versions des en-têtes ne servent plus.
+            foreach (var old in Directory.GetDirectories(profileDirectory).Where(d => !string.Equals(d, directory, StringComparison.OrdinalIgnoreCase)))
+            {
+                try { Directory.Delete(old, recursive: true); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { /* un autre build s'en sert peut-être encore */ }
+            }
+            return pch;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            log.Append($"(en-tête précompilé indisponible : {error.Message})\n");
+            return null;
+        }
+    }
+
+    /// <summary>Les options qui font lire l'en-tête précompilé : par le contenu de ses fichiers, pas leur date (un <c>git checkout</c> change les dates sans changer le contenu).</summary>
+    private static string[] _UsePrecompiledHeader(string pch) => ["-fpch-validate-input-files-content", "-include-pch", pch];
 
     /// <summary>Les en-têtes OpenSSL sont une dépendance opt-in du seul composant HTTPS.</summary>
     private IReadOnlyList<string> _OpenSslIncludes()

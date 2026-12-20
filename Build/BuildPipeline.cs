@@ -51,13 +51,15 @@ internal static class BuildPipeline
     /// <param name="diagnostics">Reçoit les diagnostics du build.</param>
     /// <param name="packages">D'où viennent les archives des paquets ; Internet sans valeur.</param>
     /// <param name="lockedPackages">Vrai (<c>--locked</c>) : <c>rgl.lock</c> n'est pas modifié, et doit être à jour.</param>
-    public static BuildResult? Run(RglProject project, string cacheRoot, BuildOutput output, BuildProfile profile, ICompilerToolchain? toolchain, DiagnosticBag diagnostics, IPackageSource? packages = null, bool lockedPackages = false)
+    /// <param name="timings">Reçoit le temps de chaque phase (<c>--timings</c>) ; <see langword="null"/> pour ne rien mesurer.</param>
+    public static BuildResult? Run(RglProject project, string cacheRoot, BuildOutput output, BuildProfile profile, ICompilerToolchain? toolchain, DiagnosticBag diagnostics, IPackageSource? packages = null, bool lockedPackages = false, PhaseTimings? timings = null)
     {
+        timings ??= new PhaseTimings();
         var assets = ProjectAssets.Resolve(project, diagnostics);
         if (assets is null) return null;
 
         // Les paquets du projet : récupérés, vérifiés contre rgl.lock (écrit s'il change) avant de lire le moindre fichier.
-        var packageGraph = PackageResolver.ForProject(project, cacheRoot, packages, lockedPackages, diagnostics);
+        var packageGraph = timings.Measure("paquets", () => PackageResolver.ForProject(project, cacheRoot, packages, lockedPackages, diagnostics));
         if (packageGraph is null) return null;
         var projectDirectory = Cache.ProjectDirectory(cacheRoot, project);
         var cppDirectory = Path.Combine(projectDirectory, "cpp");
@@ -68,16 +70,16 @@ internal static class BuildPipeline
 
         // Le fichier d'entrée et les fichiers qu'il importe, lus et analysés : le binder ne reçoit que des arbres complets.
         var policy = new NativePolicy(project.Manifest, project.RootDirectory, packageGraph);
-        var modules = SourceGraph.Load(source, project.RootDirectory, diagnostics, project.Manifest?.Exclude, toolchain: toolchain, nativeCache: Path.Combine(cacheRoot, "native"), nativePolicy: policy, packages: PackageContext.For(project, packageGraph));
+        var modules = timings.Measure("lecture et analyse des fichiers (projet et std)", () => SourceGraph.Load(source, project.RootDirectory, diagnostics, project.Manifest?.Exclude, toolchain: toolchain, nativeCache: Path.Combine(cacheRoot, "native"), nativePolicy: policy, packages: PackageContext.For(project, packageGraph)));
         if (modules is null) return null;
 
         var manifest = project.Manifest;
-        var program = new Binder(diagnostics, manifest?.OverflowFor(profile) ?? OverflowMode.Checked,
-            manifest is null ? ProjectManifest.DefaultRecursionLimit : manifest.RecursionLimit, manifest?.Safe ?? false, manifest?.BoundedLoops ?? false, policy).Bind(modules);
+        var program = timings.Measure("liaison (binder)", () => new Binder(diagnostics, manifest?.OverflowFor(profile) ?? OverflowMode.Checked,
+            manifest is null ? ProjectManifest.DefaultRecursionLimit : manifest.RecursionLimit, manifest?.Safe ?? false, manifest?.BoundedLoops ?? false, policy).Bind(modules));
         if (program is null) return null;
 
         var mainCpp = Path.Combine(cppDirectory, "main.cpp");
-        var cpp = CppEmitter.Emit(program, project.EntryFile);
+        var cpp = timings.Measure("émission du C++", () => CppEmitter.Emit(program, project.EntryFile));
         File.WriteAllText(mainCpp, cpp.Code);
         foreach (var unit in cpp.NativeUnits ?? []) File.WriteAllText(Path.Combine(cppDirectory, unit.Name + ".rgl.gen.cpp"), unit.Code);
         if (output == BuildOutput.Optimizations)
@@ -169,6 +171,7 @@ internal static class BuildPipeline
             }
 
             result = toolchain.BuildExecutable(mainCpp, executable, profile, cpp.Components, icon, natives);
+            foreach (var (phase, time) in result.Phases ?? []) timings.Add(phase, time);
             File.WriteAllText(log, result.Log);
             if (result.Success)
             {

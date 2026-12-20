@@ -75,6 +75,7 @@ internal static class CliRunner
           --emit-asm                S'arrête après l'assembleur du C++ généré, écrit dans le cache
                                     (avec les optimisations du profil : voir --release)
           --explain-optimizations   S'arrête après la transpilation et dit quelles optimisations ont été faites, ou refusées et pourquoi
+          --timings                 Écrit le temps de chaque phase du build (lecture, liaison, C++, runtime, programme, liens)
           --count-allocations       Le programme écrit, en s'arrêtant, ses allocations et ses copies profondes (dossier out/<profil>-compteurs)
           --locked                  rgl.lock doit déjà être à jour avec les dépendances : il n'est jamais modifié (pour la CI)
           --explain-vectorization   Compile en release et dit quelles boucles Clang vectorise, et pourquoi pas les autres
@@ -193,11 +194,17 @@ internal static class CliRunner
         var profile = _ResolveProfile(commandLine, project?.Manifest, build);
         if (commandLine.CountAllocations) profile = profile.WithCounters();
         var output = commandLine.ExplainOptimizations ? BuildOutput.Optimizations : commandLine.ExplainVectorization ? BuildOutput.Vectorization : commandLine.EmitAsm ? BuildOutput.Assembly : commandLine.EmitCpp ? BuildOutput.Cpp : BuildOutput.Executable;
-        var result = project is null ? null : BuildPipeline.Run(project, context.CacheRoot, output, profile, context.Toolchain, build, context.Packages, commandLine.Locked);
+        var timings = new PhaseTimings();
+        var result = project is null ? null : BuildPipeline.Run(project, context.CacheRoot, output, profile, context.Toolchain, build, context.Packages, commandLine.Locked, timings);
 
         // Un build écrit dans le cache : s'il prend 2 % du disque ou plus, l'utilisateur en est prévenu (W067).
         CacheCommand.Warn(context.CacheRoot, context.DiskSize, build);
         Report(build, context);
+        if (commandLine.Timings)
+        {
+            context.Out.WriteLine("Temps par phase :");
+            timings.Write(context.Out);
+        }
         if (result is null)
             return Failure;
 

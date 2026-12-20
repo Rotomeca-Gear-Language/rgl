@@ -95,4 +95,5 @@ internal interface ICompilerToolchain
 /// <summary>Résultat d'un appel à la chaîne de compilation.</summary>
 /// <param name="Success">Vrai si l'exécutable a été produit.</param>
 /// <param name="Log">Commandes lancées et sortie complète du compilateur, pour le diagnostic d'un échec.</param>
-internal sealed record ToolchainResult(bool Success, string Log);
+/// <param name="Phases">Le temps des étapes de la chaîne (objets du runtime, programme, édition de liens) quand elle les mesure ; vide sinon.</param>
+internal sealed record ToolchainResult(bool Success, string Log, IReadOnlyList<(string Phase, TimeSpan Time)>? Phases = null);
