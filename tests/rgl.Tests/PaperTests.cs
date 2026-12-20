@@ -336,8 +336,8 @@ public class PaperTests
         using var second = new ClientWebSocket();
         try
         {
-            first.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/__rgl/paper/Counter?who=bob"), CancellationToken.None).GetAwaiter().GetResult();
-            second.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/__rgl/paper/Counter"), CancellationToken.None).GetAwaiter().GetResult();
+            Connect(first, $"ws://127.0.0.1:{port}/__rgl/paper/Counter?who=bob", process);
+            Connect(second, $"ws://127.0.0.1:{port}/__rgl/paper/Counter", process);
             Assert.Contains("\"html\":\"4\"", Exchange(first, "increase\nclick\n\n\n"));
             Assert.Contains("\"html\":\"7\"", Exchange(second, "increase\nclick\n\n\n"));
             first.CloseAsync(WebSocketCloseStatus.NormalClosure, "fini", CancellationToken.None).GetAwaiter().GetResult();
@@ -503,7 +503,7 @@ public class PaperTests
         using var socket = new ClientWebSocket();
         try
         {
-            socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/__rgl/paper/Home"), CancellationToken.None).GetAwaiter().GetResult();
+            Connect(socket, $"ws://127.0.0.1:{port}/__rgl/paper/Home", process);
             var answer = Exchange(socket, "bump\nclick\n\n\n");
             Assert.Equal("{\"type\":\"fragments\",\"items\":[{\"id\":0,\"html\":\"26\"}]}", answer);
             socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "fini", CancellationToken.None).GetAwaiter().GetResult();
@@ -787,7 +787,7 @@ public class PaperTests
         using var socket = new ClientWebSocket();
         try
         {
-            socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/__rgl/paper/Counter"), CancellationToken.None).GetAwaiter().GetResult();
+            Connect(socket, $"ws://127.0.0.1:{port}/__rgl/paper/Counter", process);
             Assert.Equal("{\"type\":\"fragments\",\"items\":[]}", Exchange(socket, "quiet\nclick\n\n\n"));
             var first = Exchange(socket, "increase\nclick\n\n\n");
             Assert.Contains("\"head\":{\"title\":\"Clic 1\",\"scripts\":[\"/plus.js\"],\"env\":{\"clics\":1}}", first);
@@ -863,8 +863,8 @@ public class PaperTests
         using var second = new ClientWebSocket();
         try
         {
-            first.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/__rgl/paper/Counter"), CancellationToken.None).GetAwaiter().GetResult();
-            second.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/__rgl/paper/Counter"), CancellationToken.None).GetAwaiter().GetResult();
+            Connect(first, $"ws://127.0.0.1:{port}/__rgl/paper/Counter", process);
+            Connect(second, $"ws://127.0.0.1:{port}/__rgl/paper/Counter", process);
             Assert.Contains("\"html\":\"1\"", Exchange(first, "increase\nclick\n\n\n"));
             Assert.Contains("\"html\":\"2\"", Exchange(first, "increase\nclick\n\n\n"));
             Assert.Contains("\"html\":\"1\"", Exchange(second, "increase\nclick\n\n\n"));
@@ -876,6 +876,25 @@ public class PaperTests
         finally
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+    }
+
+    /// <summary>Se connecte au serveur qui vient d'être lancé : il met un instant à écouter, et un serveur déjà mort fait échouer tout de suite.</summary>
+    private static void Connect(ClientWebSocket socket, string address, Process process)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (true)
+        {
+            try
+            {
+                socket.ConnectAsync(new Uri(address), CancellationToken.None).GetAwaiter().GetResult();
+                return;
+            }
+            catch (WebSocketException) when (DateTime.UtcNow < deadline)
+            {
+                Assert.False(process.HasExited, $"le serveur s'est arrêté avant d'écouter (code {process.ExitCode})");
+                Thread.Sleep(50);
+            }
         }
     }
 
