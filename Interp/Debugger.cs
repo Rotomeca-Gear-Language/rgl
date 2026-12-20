@@ -68,6 +68,8 @@ internal sealed class Debugger
     private int _depth;
     private (string Path, uint Line, int Depth)? _previous;
     private bool _stopOnEntry;
+    private volatile bool _pauseRequested;
+    private volatile bool _aborted;
 
     /// <summary>Appelé à chaque arrêt, sur le fil du programme ; rend l'action suivante.</summary>
     public Func<StopInfo, StepAction>? OnStop { get; set; }
@@ -81,6 +83,12 @@ internal sealed class Debugger
 
     /// <summary>Remplace les points d'arrêt d'un fichier par ces lignes (numérotées à partir de 1).</summary>
     public void SetBreakpoints(string path, IEnumerable<uint> lines) => _breakpoints[_Key(path)] = [.. lines];
+
+    /// <summary>Demande un arrêt à la prochaine instruction (raison <c>pause</c>), d'un autre fil que celui du programme.</summary>
+    public void RequestPause() => _pauseRequested = true;
+
+    /// <summary>Demande la fin du programme : le prochain contrôle lève <see cref="DebuggerAbortedException"/>, qui le déroule.</summary>
+    public void Abort() => _aborted = true;
 
     /// <summary>Retire tous les points d'arrêt.</summary>
     public void ClearBreakpoints() => _breakpoints.Clear();
@@ -100,15 +108,23 @@ internal sealed class Debugger
     /// <param name="stack">Fabrique la pile, seulement si on s'arrête.</param>
     public void Check(SourceSpan span, int depth, Func<IReadOnlyList<DebugFrame>> stack)
     {
+        if (_aborted) throw new DebuggerAbortedException();
+
         var path = span.Source.Path;
         var line = span.StartPosition.Line.Value;
         var here = (path, line, depth);
         var isNew = _previous is null || _previous.Value != here;
         _previous = here;
-        if (!isNew) return;
+        var pause = _pauseRequested;
+        if (!isNew && !pause) return;
 
         string? reason = null;
-        if (_stopOnEntry)
+        if (pause)
+        {
+            _pauseRequested = false;
+            reason = "pause";
+        }
+        else if (_stopOnEntry)
         {
             _stopOnEntry = false;
             reason = "entry";
@@ -133,4 +149,9 @@ internal sealed class Debugger
         _mode = action;
         _depth = depth;
     }
+}
+
+/// <summary>Lancée dans le programme quand le client de débogage le termine : elle le déroule sans exécuter la suite.</summary>
+internal sealed class DebuggerAbortedException : Exception
+{
 }

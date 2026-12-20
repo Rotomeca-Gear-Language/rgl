@@ -29,6 +29,9 @@ internal enum CommandKind
     /// <summary><c>rgl doc build</c> ou <c>rgl doc check</c> : la documentation <c>///</c> du projet.</summary>
     Doc,
 
+    /// <summary><c>rgl debug</c> : serveur du protocole de débogage (DAP) de l'interpréteur, sur l'entrée et la sortie standard.</summary>
+    Debug,
+
     /// <summary><c>rgl lsp</c> : serveur de langage pour les éditeurs, sur l'entrée et la sortie standard.</summary>
     LanguageServer,
 
@@ -235,8 +238,10 @@ internal static class CommandLineParser
                 return ParsePackage(PackageAction.Publish, args, diagnostics);
             case "lsp":
                 return ParseNoArguments(CommandKind.LanguageServer, args, diagnostics);
+            case "debug":
+                return ParseNoArguments(CommandKind.Debug, args, diagnostics);
             default:
-                diagnostics.Error($"commande inconnue « {args[0]} » (commandes : init, setup, compile, exec, run, add, remove, restore, tree, outdated, update, publish, search, index, check, cache, descriptor, doc, format, precast, lsp)");
+                diagnostics.Error($"commande inconnue « {args[0]} » (commandes : init, setup, compile, exec, run, add, remove, restore, tree, outdated, update, publish, search, index, check, cache, descriptor, doc, format, precast, lsp, debug)");
                 return null;
         }
     }

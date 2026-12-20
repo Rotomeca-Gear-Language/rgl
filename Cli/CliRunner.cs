@@ -68,6 +68,7 @@ internal static class CliRunner
           doc build <fichier.rgl>   Écrit la référence de l'API (out/docs/api.json et api.xml)
           doc check <fichier.rgl>   Vérifie les commentaires de documentation (///)
           lsp                       Serveur de langage pour les éditeurs (entrée et sortie standard)
+          debug                     Serveur de débogage (DAP) de l'interpréteur (entrée et sortie standard)
 
         Options de compile et exec :
           -d <dossier>              Prend le fichier .rgl du dossier (sans ses sous-dossiers)
@@ -141,6 +142,7 @@ internal static class CliRunner
             CommandKind.Index => IndexCommands.Build(commandLine, context, diagnostics),
             CommandKind.Run => IndexCommands.RunScript(commandLine, context, diagnostics),
             CommandKind.LanguageServer => LanguageServer.Run(context.Input ?? Stream.Null, context.Output ?? Stream.Null),
+            CommandKind.Debug => new Dap.DebugAdapter(context.Input ?? Stream.Null, context.Output ?? Stream.Null, context).Run(),
             CommandKind.Compile or CommandKind.Exec or CommandKind.Interpret => Build(commandLine, context, diagnostics),
             _ => throw new UnreachableException(),
         };
