@@ -556,7 +556,8 @@ internal sealed class ZigToolchain : ICompilerToolchain, IWebAssemblyToolchain
         var definitions = _NativeIncludes(natives).Where(f => f.StartsWith("-D", StringComparison.Ordinal)).ToArray();
         var header = string.Join('\n', _precompiledHeaders.Select(h => "#include " + h)) + "\n";
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(Encoding.UTF8.GetBytes($"{_version}|{_target}|{string.Join(' ', CompileFlags(profile))}|{string.Join(' ', definitions)}|{header}"));
+        // Le dossier du runtime en fait partie : un en-tête précompilé garde les chemins des fichiers qu'il a lus, et les relire sous un autre chemin les définirait deux fois.
+        hash.AppendData(Encoding.UTF8.GetBytes($"{_version}|{_target}|{_runtime}|{string.Join(' ', CompileFlags(profile))}|{string.Join(' ', definitions)}|{header}"));
         hash.AppendData(_HeadersDigest());
         var key = Convert.ToHexStringLower(hash.GetHashAndReset())[..16];
 
