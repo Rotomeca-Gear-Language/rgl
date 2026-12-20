@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { serverOptions } = require("../server-launch");
+const { serverOptions, debugAdapterOptions } = require("../server-launch");
 const dll = serverOptions("/shadow/rgl.dll", "/repo/bin/rgl.dll");
 assert.equal(dll.command, "dotnet");
 assert.deepEqual(dll.args, ["/shadow/rgl.dll", "lsp"]);
@@ -12,4 +12,10 @@ assert.equal(exe.command, "/shadow/rgl.exe");
 assert.deepEqual(exe.args, ["lsp"]);
 assert.equal(exe.options.env.RGL_COMPILER_DIRECTORY, path.resolve("/repo/bin"));
 assert.deepEqual(serverOptions("rgl"), { command: "rgl", args: ["lsp"] });
+// Le serveur de débogage : le même compilateur, la sous-commande `debug`, lancé sur place.
+assert.deepEqual(debugAdapterOptions("rgl"), { command: "rgl", args: ["debug"] });
+const adapter = debugAdapterOptions("/repo/bin/rgl.dll");
+assert.equal(adapter.command, "dotnet");
+assert.deepEqual(adapter.args, ["/repo/bin/rgl.dll", "debug"]);
+assert.equal(adapter.options.env.RGL_COMPILER_DIRECTORY, path.resolve("/repo/bin"));
 console.log("VS Code : le serveur copié conserve l’accès à sa chaîne native d’origine.");

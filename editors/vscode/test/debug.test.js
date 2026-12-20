@@ -1,7 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { findProject, entryFile, projectEntryFor, projectName, executablePath, chooseDebugger, launchConfiguration, STEP_AVOID_PATTERN } = require("../debug");
+const { findProject, entryFile, projectEntryFor, interpreterConfiguration, projectName, executablePath, chooseDebugger, launchConfiguration, STEP_AVOID_PATTERN } = require("../debug");
 
 /** Un faux système de fichiers : des chemins de fichiers (avec leur contenu) et de dossiers. */
 function fakeFiles(files, directories = []) {
@@ -121,3 +121,25 @@ assert.deepEqual(formatted.initCommands, [
 assert.deepEqual(launchConfiguration("lldb", "p", "/x", { formatters: "/f.py", stepIntoRuntime: true }).initCommands, ['command script import "/f.py"']);
 
 console.log("debug : ok");
+
+// L'interpréteur (`rgl debug`) : le fichier .rgl du projet, sans compilation ni chemin d'exécutable.
+{
+    const own = path.join(root, "main.rgl");
+    const base = { type: "rgl-interpreter", request: "launch", name: "Interpréter le programme RGL", args: [], cwd: root, stopOnEntry: false };
+
+    // Depuis un fichier .rgl, un .forge ou un dossier : l'entrée du projet, le dossier de travail est sa racine.
+    assert.deepEqual(interpreterConfiguration({}, own, files), { configuration: { ...base, program: own } });
+    assert.deepEqual(interpreterConfiguration({}, path.join(root, "src", "ops.forge"), files), { configuration: { ...base, program: own } });
+    assert.deepEqual(interpreterConfiguration({}, root, files), { configuration: { ...base, program: own } });
+
+    // La configuration l'emporte : `file` relatif au dossier de travail, `program`, arguments, arrêt à l'entrée (aussi sous son nom `stopAtEntry`).
+    const configured = interpreterConfiguration({ name: "Mon test", file: "add.test.rgl", args: ["a"], stopAtEntry: true, cwd: root }, undefined, files);
+    assert.deepEqual(configured.configuration, { ...base, name: "Mon test", program: path.join(root, "add.test.rgl"), args: ["a"], stopOnEntry: true });
+    assert.equal(interpreterConfiguration({ program: own }, undefined, files).configuration.program, own);
+
+    // Rien à interpréter : une raison, pas une exception.
+    assert.match(interpreterConfiguration({}, undefined, files).error, /ouvrez un fichier/);
+    assert.match(interpreterConfiguration({}, path.resolve("/ailleurs/x.forge"), files).error, /rgl\.json/);
+    const two = fakeFiles({ [path.join(root, "rgl.json")]: "{}", [path.join(root, "a.rgl")]: "", [path.join(root, "b.rgl")]: "" });
+    assert.match(interpreterConfiguration({}, root, two).error, /un seul fichier \.rgl/);
+}

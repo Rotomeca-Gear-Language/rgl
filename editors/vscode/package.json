@@ -2,7 +2,7 @@
   "name": "rgl",
   "displayName": "RGL",
   "description": "RGL et composants Paper : coloration, diagnostics, autocomplétion, survol, signatures et navigation.",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "publisher": "rotomeca",
   "license": "UNLICENSED",
   "icon": "images/rgl.png",
@@ -132,6 +132,12 @@
         "title": "Déboguer le programme",
         "category": "RGL",
         "icon": "$(debug-alt)"
+      },
+      {
+        "command": "rgl.debugInterpreter",
+        "title": "Déboguer avec l'interpréteur (sans compilation)",
+        "category": "RGL",
+        "icon": "$(debug-alt-small)"
       },
       {
         "command": "rgl.newFile",
@@ -513,6 +519,63 @@
               "type": "rgl",
               "request": "launch",
               "name": "Déboguer le programme RGL"
+            }
+          }
+        ]
+      },
+      {
+        "type": "rgl-interpreter",
+        "label": "RGL (interpréteur)",
+        "languages": [
+          "rgl",
+          "html"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "Le fichier .rgl à interpréter (le fichier actif, ou l'unique .rgl du projet, par défaut)."
+              },
+              "program": {
+                "type": "string",
+                "description": "Le fichier .rgl ou le dossier du projet à interpréter : prioritaire sur « file »."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": [],
+                "description": "Les arguments du programme."
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Le dossier de travail (la racine du projet par défaut)."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "S'arrêter à la première instruction du programme."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "rgl-interpreter",
+            "request": "launch",
+            "name": "Interpréter le programme RGL"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "RGL : interpréter le programme",
+            "description": "Exécute le programme avec l'interpréteur (sans Zig ni compilation), sous le débogueur.",
+            "body": {
+              "type": "rgl-interpreter",
+              "request": "launch",
+              "name": "Interpréter le programme RGL"
             }
           }
         ]

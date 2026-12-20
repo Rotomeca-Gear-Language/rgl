@@ -71,6 +71,50 @@ function projectEntryFor(file, files = fs) {
     return entry ? { entry, project } : { project, reason: "le projet n'a pas un seul fichier .rgl (hors fichiers de test) : ouvrez celui à lancer" };
 }
 
+/**
+ * La configuration d'une session de l'interpréteur (`rgl debug`) : le fichier `.rgl` à interpréter (celui de la configuration, sinon celui de `start` ou
+ * l'entrée du projet) et le dossier de travail (la racine du projet). Rien n'est compilé : le serveur de débogage lie le programme lui-même.
+ * @param {{ name?: string, file?: string, program?: string, args?: string[], cwd?: string, stopOnEntry?: boolean, stopAtEntry?: boolean }} config
+ * @param {string | undefined} start Le fichier actif, ou un dossier du projet.
+ * @returns {{ configuration: object } | { error: string }}
+ */
+function interpreterConfiguration(config, start, files = fs) {
+    const base = config.cwd ?? "";
+    let entry = typeof config.program === "string" && config.program.length > 0 ? path.resolve(base, config.program) : undefined;
+    let project = entry ? findProject(entry, files) : undefined;
+
+    if (!entry) {
+        const from = typeof config.file === "string" && config.file.length > 0 ? path.resolve(base, config.file) : start;
+        if (!from) return { error: "ouvrez un fichier ou un dossier de projet RGL pour le déboguer." };
+
+        const isFolder = files.existsSync(from) && files.statSync(from).isDirectory();
+        if (isFolder) {
+            project = findProject(from, files);
+            entry = project ? entryFile(project, undefined, files) : undefined;
+            if (!project) return { error: "aucun rgl.json trouvé au-dessus de ce dossier." };
+            if (!entry) return { error: "le projet n'a pas un seul fichier .rgl (hors fichiers de test) : indiquez « file » dans la configuration." };
+        } else {
+            const found = projectEntryFor(from, files);
+            if (!found.entry) return { error: found.reason };
+            entry = found.entry;
+            project = found.project;
+        }
+    }
+
+    const root = project?.root ?? path.dirname(entry);
+    return {
+        configuration: {
+            type: "rgl-interpreter",
+            request: "launch",
+            name: config.name ?? "Interpréter le programme RGL",
+            program: entry,
+            args: Array.isArray(config.args) ? config.args : [],
+            cwd: config.cwd ? path.resolve(root, config.cwd) : root,
+            stopOnEntry: config.stopOnEntry === true || config.stopAtEntry === true,
+        },
+    };
+}
+
 /** Le nom du projet compilé : celui du manifeste, sinon le fichier d'entrée ; un fichier de test a le sien (`projet-calcul`). */
 function projectName(project, entry) {
     const base = path.basename(entry);
@@ -177,4 +221,4 @@ function launchConfiguration(kind, program, root, options = {}) {
     };
 }
 
-module.exports = { findProject, entryFile, projectEntryFor, projectName, executablePath, chooseDebugger, launchConfiguration, STEP_AVOID_PATTERN, TEST_SUFFIX };
+module.exports = { findProject, entryFile, projectEntryFor, interpreterConfiguration, projectName, executablePath, chooseDebugger, launchConfiguration, STEP_AVOID_PATTERN, TEST_SUFFIX };
