@@ -1,0 +1,82 @@
+name: ci
+
+# La 1.0 promet Windows et Linux : la suite de tests tourne sur les deux.
+# Linux n'avait jamais exécuté le runtime POSIX (fork/poll, sockets, terminal) avant ce workflow :
+# un premier passage rouge est attendu, il sert à trouver ce qu'il reste à corriger.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Une demande de fusion ne peut ni publier ni écrire : lecture seule.
+permissions:
+  contents: read
+
+# Un nouveau passage sur la même branche annule le précédent.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+  # Les messages du compilateur sont en français : la suite ne doit pas dépendre de la langue de la machine.
+  LC_ALL: C.UTF-8
+
+jobs:
+  test:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      # Un système qui échoue ne doit pas cacher le résultat de l'autre.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # Le composant HTTPS du runtime (OpenSSL) vient du système sous Linux ;
+      # sous Windows, fetch-tools.cs installe celui qui est figé dans tools/toolchain.json.
+      - name: Installer OpenSSL (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev
+
+      # Zig (clang) est le seul compilateur C++ du projet : sa version est dans tools/toolchain.json.
+      - name: Garder Zig en cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            tools/zig
+            tools/openssl
+          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/toolchain.json', 'tools/fetch-tools.cs') }}
+
+      - name: Installer Zig
+        working-directory: tools
+        run: dotnet run fetch-tools.cs
+
+      - name: Construire
+        run: dotnet build rgl.slnx --configuration Debug
+
+      - name: Tests
+        run: >
+          dotnet test rgl.slnx --configuration Debug --no-build
+          --logger "trx;LogFileName=tests-${{ runner.os }}.trx"
+          --results-directory test-results
+
+      # Les résultats servent à lire un échec sans refaire tourner la suite.
+      - name: Résultats des tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ runner.os }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14
