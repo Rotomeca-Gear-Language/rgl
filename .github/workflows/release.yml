@@ -3,7 +3,7 @@ name: release
 # Publie une version du compilateur : on pousse un tag « vA.a.N » (ou « vA.a-beta.N » pour la bêta) et ce workflow construit
 # les exécutables, l'installateur Windows et le fichier d'empreintes, puis crée la release GitHub.
 #
-#     git tag vA.a-beta.1 && git push origin vA.a-beta.1
+#     git tag vA.a-beta.2 && git push origin vA.a-beta.2
 #
 # Ce que la release doit contenir est fixé par « rgl migrate » / « --old-compiler » (Project/Toolchains/OldCompilers.cs) :
 #   - une archive « rgl-<version>-<plateforme>.zip » par plateforme, avec rgl(.exe) à la racine ;

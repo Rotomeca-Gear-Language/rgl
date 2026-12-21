@@ -12,13 +12,13 @@
 ;     ISCC.exe installer\rgl.iss             -> installer\Output\rgl-setup-<version>.exe
 ; Réglages (ISCC.exe /DNom=valeur …) :
 ;     Architecture  x64os (défaut) ou arm64 ; OutputSuffix : ajouté au nom de l'installateur (-arm64)
-;     AppVersion  la version annoncée, la même que « rgl --version » (A.a-beta.1) : la release la passe toujours
+;     AppVersion  la version annoncée, la même que « rgl --version » (A.a-beta.2) : la release la passe toujours
 ;     SourceExe   l'exécutable à copier (..\dist\rgl.exe par défaut)
 ;     VsixFile    le .vsix de l'extension (editors\vscode) : sans lui, l'installateur ne propose pas l'extension
 ;     DocUrl      la page de documentation que la page de fin propose d'ouvrir
 
 #ifndef AppVersion
-  #define AppVersion "A.a-beta.1"
+  #define AppVersion "A.a-beta.2"
 #endif
 #ifndef Architecture
   ; x64os : seulement Windows x64 ; « arm64 » pour l'installateur de Windows sur ARM (ISCC /DArchitecture=arm64 /DOutputSuffix=-arm64).
