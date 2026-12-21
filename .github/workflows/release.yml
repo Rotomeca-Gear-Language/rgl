@@ -100,7 +100,7 @@ jobs:
           - { os: windows-11-arm, platform: win-arm64, rid: win-arm64, exe: rgl.exe, installer: arm64, suffix: -arm64 }
           - { os: ubuntu-24.04-arm, platform: linux-arm64, rid: linux-arm64, exe: rgl, deb: arm64, rpm: aarch64 }
     env:
-      VERSION: ${{ needs.prepare.outputs.version }}
+      RGL_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -118,7 +118,7 @@ jobs:
         run: |
           out="$(./dist/${{ matrix.exe }} --version)"
           echo "$out"
-          test "$out" = "rgl $VERSION" || { echo "::error::« rgl --version » dit « $out », attendu « rgl $VERSION »"; exit 1; }
+          test "$out" = "rgl $RGL_VERSION" || { echo "::error::« rgl --version » dit « $out », attendu « rgl $RGL_VERSION »"; exit 1; }
 
       # L'exécutable publié embarque la std et le runtime : on prouve qu'il compile et lance un programme avec sa propre chaîne.
       - name: Essai de bout en bout (installer Zig, compiler, lancer)
@@ -144,7 +144,7 @@ jobs:
       - name: Archive ${{ matrix.platform }}
         shell: bash
         run: |
-          name="rgl-$VERSION-${{ matrix.platform }}"
+          name="rgl-$RGL_VERSION-${{ matrix.platform }}"
           mkdir -p "stage" release
           cp "dist/${{ matrix.exe }}" LICENSE LICENSING.md THIRD-PARTY-NOTICES.md stage/
           cp -r licenses stage/licenses
@@ -164,7 +164,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ruby rpm
           sudo gem install fpm --no-document
-          package_version="$(python3 - "$VERSION" <<'PY'
+          package_version="$(python3 - "$RGL_VERSION" <<'PY'
           import re, sys
           def number(letters):
               n = 0
@@ -183,12 +183,12 @@ jobs:
           common=(-s dir -n rgl -v "$package_version" --url https://github.com/Rotomeca-Gear-Language/rgl
                   --description "Compilateur du langage RGL (transpile en C++, compilé par Zig)" --category devel --after-install after-install.sh
                   "dist/rgl=/usr/bin/rgl" "LICENSE=$docs/LICENSE" "LICENSING.md=$docs/LICENSING.md" "THIRD-PARTY-NOTICES.md=$docs/THIRD-PARTY-NOTICES.md" "licenses=$docs/licenses")
-          fpm "${common[@]}" -a "${{ matrix.deb }}" -t deb -p "release/rgl-$VERSION-${{ matrix.platform }}.deb" \
+          fpm "${common[@]}" -a "${{ matrix.deb }}" -t deb -p "release/rgl-$RGL_VERSION-${{ matrix.platform }}.deb" \
               --license "EUPL-1.2 AND Apache-2.0 WITH LLVM-exception" \
               --depends libc6 --depends libstdc++6 --depends zlib1g \
               --depends "libicu-dev | libicu70 | libicu72 | libicu74 | libicu76"
           rpm_arch="${{ matrix.rpm }}"
-          fpm "${common[@]}" -a "$rpm_arch" -t rpm -p "release/rgl-$VERSION-${{ matrix.platform }}.rpm" \
+          fpm "${common[@]}" -a "$rpm_arch" -t rpm -p "release/rgl-$RGL_VERSION-${{ matrix.platform }}.rpm" \
               --license "EUPL-1.2 AND Apache-2.0 WITH LLVM-exception" \
               --depends glibc --depends libstdc++ --depends zlib --depends libicu
           ls -l release
@@ -197,11 +197,11 @@ jobs:
       - name: Essai des paquets
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y ./release/rgl-$VERSION-${{ matrix.platform }}.deb
-          test "$(/usr/bin/rgl --version)" = "rgl $VERSION"
+          sudo apt-get install -y ./release/rgl-$RGL_VERSION-${{ matrix.platform }}.deb
+          test "$(/usr/bin/rgl --version)" = "rgl $RGL_VERSION"
           dpkg -L rgl | grep -q /usr/share/doc/rgl/LICENSE
-          rpm -qpl release/rgl-$VERSION-${{ matrix.platform }}.rpm | grep -q /usr/bin/rgl
-          rpm -qpi release/rgl-$VERSION-${{ matrix.platform }}.rpm
+          rpm -qpl release/rgl-$RGL_VERSION-${{ matrix.platform }}.rpm | grep -q /usr/bin/rgl
+          rpm -qpi release/rgl-$RGL_VERSION-${{ matrix.platform }}.rpm
 
       - uses: actions/upload-artifact@v4
         with:
@@ -223,7 +223,7 @@ jobs:
         run: |
           choco install innosetup -y --no-progress
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          $arguments = @("/DAppVersion=$env:VERSION", "/DSourceExe=$PWD\dist\rgl.exe", "/DArchitecture=${{ matrix.installer }}", "/DOutputSuffix=${{ matrix.suffix }}")
+          $arguments = @("/DAppVersion=$env:RGL_VERSION", "/DSourceExe=$PWD\dist\rgl.exe", "/DArchitecture=${{ matrix.installer }}", "/DOutputSuffix=${{ matrix.suffix }}")
           if (Test-Path extension\rgl.vsix) { $arguments += "/DVsixFile=$PWD\extension\rgl.vsix" } else { Write-Warning "extension absente : l'installateur ne la proposera pas" }
           & $iscc @arguments installer\rgl.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué ($LASTEXITCODE)" }
@@ -245,7 +245,7 @@ jobs:
     permissions:
       contents: write
     env:
-      VERSION: ${{ needs.prepare.outputs.version }}
+      RGL_VERSION: ${{ needs.prepare.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v4
@@ -262,6 +262,6 @@ jobs:
 
       - name: Créer la release
         run: |
-          flags=(--repo "$GITHUB_REPOSITORY" --title "RGL $VERSION" --generate-notes --verify-tag)
+          flags=(--repo "$GITHUB_REPOSITORY" --title "RGL $RGL_VERSION" --generate-notes --verify-tag)
           if [ "${{ needs.prepare.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" assets/* "${flags[@]}"
