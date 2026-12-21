@@ -270,6 +270,38 @@ void test_dictionary() {
 }
 
 // Construit par de nombreux ajouts dans un ordre brouillé : le tampon est versé plusieurs fois, et toutes les lectures voient toutes les clés.
+// Une lecture ne modifie jamais le dictionnaire : la référence rendue par at reste valable après un parcours, keys, values et ==,
+// même quand la clé attend encore dans le tampon des ajouts (sinon le versement la rend pendante).
+void test_dictionary_reads_keep_references() {
+    dictionary<std::int32_t, std::int32_t> table;
+    for (std::int32_t i = 0; i < 40; ++i) table.add(i * 2, i, "test");   // versé
+    table.add(7, 70, "test");                                            // dans le tampon
+    table.add(3, 30, "test");
+    const auto& table_ref = table;
+    const std::int32_t* pending = &table_ref.at(7, "test");
+    const std::int32_t* main_part = &table_ref.at(10, "test");
+
+    std::int32_t previous = -1;
+    std::size_t seen = 0;
+    for (const auto& [key, value] : table_ref) {   // le parcours fusionne les deux suites, dans l'ordre des clés
+        CHECK(key > previous);
+        previous = key;
+        ++seen;
+        (void)value;
+    }
+    CHECK(seen == 42);
+    CHECK(table_ref.keys<array<std::int32_t>>().size() == 42);
+    CHECK(table_ref.values<array<std::int32_t>>().size() == 42);
+    dictionary<std::int32_t, std::int32_t> copy = table;
+    CHECK(copy == table_ref);
+    CHECK(table_ref.without(7).size() == 41);
+    CHECK(table_ref.put(7, 1).at(7, "test") == 1);
+
+    CHECK(pending == &table_ref.at(7, "test") && *pending == 70);
+    CHECK(main_part == &table_ref.at(10, "test") && *main_part == 5);
+    CHECK(table_ref.size() == 42);
+}
+
 void test_dictionary_batches() {
     dictionary<std::int32_t, std::int32_t> table;
     constexpr std::int32_t count = 5000;
@@ -342,6 +374,7 @@ int main() {
     test_conversions();
     test_dictionary();
     test_dictionary_batches();
+    test_dictionary_reads_keep_references();
     test_tuple();
     test_text();
     CHECK(Counting::live == 0);
