@@ -7,6 +7,9 @@ const COMMANDS = {
     compile: "Compiler",
     exec: "Exécuter",
     check: "Vérifier",
+    test: "Tester",
+    format: "Formater",
+    doc: "Générer la documentation",
     add: "Ajouter un paquet",
     remove: "Retirer un paquet",
     restore: "Récupérer les paquets",
@@ -19,9 +22,12 @@ const COMMANDS = {
 /** Les commandes de paquets : elles travaillent sur le `rgl.json` du dossier, sans fichier d'entrée ni profil. */
 const PACKAGE_COMMANDS = ["add", "remove", "restore", "tree", "outdated", "update", "publish"];
 
+/** Les commandes qui ont un profil de build (`--release`). */
+const PROFILE_COMMANDS = ["compile", "exec", "test"];
+
 /**
  * La ligne de commande d'une tâche.
- * @param {{ command: string, release?: boolean, file?: string, folder?: string, args?: string[] }} definition `args` : les arguments d'une commande de paquets (une adresse, `--dry-run`).
+ * @param {{ command: string, release?: boolean, file?: string, folder?: string, args?: string[], filter?: string, check?: boolean }} definition `args` : les arguments d'une commande de paquets (une adresse, `--dry-run`) ou les chemins de `format` ; `filter` : `rgl test --filter` ; `check` : `rgl format --check`.
  * @param {string} compiler Le chemin du compilateur réglé (`rgl`, un chemin, ou un `.dll` lancé avec `dotnet`).
  * @returns {{ command: string, args: string[] }}
  */
@@ -35,15 +41,24 @@ function commandLine(definition, compiler) {
         if (definition.folder) args.push("-d", definition.folder);
         return { command: launch.command, args };
     }
+    if (definition.command === "format") {
+        // `rgl format [chemin…] [--check]` : des fichiers ou dossiers, pas de -d ni de profil.
+        args.push(...(definition.args ?? []));
+        if (definition.file) args.push(definition.file);
+        else if (definition.folder) args.push(definition.folder);
+        if (definition.check) args.push("--check");
+        return { command: launch.command, args };
+    }
     if (definition.file) args.push(definition.file);
     else if (definition.folder) args.push("-d", definition.folder);
-    if (definition.release && definition.command !== "check") args.push("--release");
+    if (definition.command === "test" && definition.filter) args.push("--filter", definition.filter);
+    if (definition.release && PROFILE_COMMANDS.includes(definition.command)) args.push("--release");
     return { command: launch.command, args };
 }
 
 /** Le titre d'une tâche : « Compiler », « Exécuter (release) »… */
 function title(definition) {
-    return COMMANDS[definition.command] + (definition.release && definition.command !== "check" ? " (release)" : "");
+    return COMMANDS[definition.command] + (definition.release && PROFILE_COMMANDS.includes(definition.command) ? " (release)" : "");
 }
 
 /** Les tâches proposées sans configuration : chaque commande, et compiler et exécuter en release. */
@@ -52,6 +67,7 @@ function defaultDefinitions() {
         { command: "compile" },
         { command: "exec" },
         { command: "check" },
+        { command: "test" },
         { command: "compile", release: true },
         { command: "exec", release: true },
     ];

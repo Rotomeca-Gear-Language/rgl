@@ -173,7 +173,7 @@ function createTask(definition, folder) {
     const execution = new vscode.ShellExecution(command, args, { cwd: folder.uri.fsPath, env: { NO_COLOR: "1" } });
     const task = new vscode.Task({ type: "rgl", ...definition }, folder, title(definition), "rgl", execution, "$rgl");
     if (definition.command === "compile") task.group = vscode.TaskGroup.Build;
-    if (definition.command === "check") task.group = vscode.TaskGroup.Test;
+    if (definition.command === "check" || definition.command === "test") task.group = vscode.TaskGroup.Test;
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, clear: true, panel: vscode.TaskPanelKind.Shared };
     return task;
 }
@@ -213,6 +213,38 @@ async function runCommand(command, release = false) {
     await vscode.tasks.executeTask(createTask({ command, release, file }, folder));
 }
 
+/** Le dossier de travail : celui du fichier actif, sinon le premier dossier ouvert. */
+function currentFolder() {
+    const active = vscode.window.activeTextEditor?.document;
+    const folder = (active && vscode.workspace.getWorkspaceFolder(active.uri)) ?? vscode.workspace.workspaceFolders?.[0];
+    if (!folder) void vscode.window.showWarningMessage("RGL : ouvrez un dossier de projet pour lancer cette commande.");
+    return { active, folder };
+}
+
+/** `rgl test` : le fichier de test actif, sinon les `*.test.rgl` du projet. */
+async function runTests(release = false) {
+    const { active, folder } = currentFolder();
+    if (!folder) return;
+    if (active?.isDirty) await active.save();
+    const file = active?.uri.scheme === "file" && active.uri.fsPath.toLowerCase().endsWith(".test.rgl") ? path.relative(folder.uri.fsPath, active.uri.fsPath) : undefined;
+    await vscode.tasks.executeTask(createTask({ command: "test", release, file }, folder));
+}
+
+/** `rgl format` sur le fichier actif (RGL ou forge), sinon sur le projet. */
+async function runFormat(check = false) {
+    const { active, folder } = currentFolder();
+    if (!folder) return;
+    if (active?.isDirty) await active.save();
+    const file = active?.uri.scheme === "file" && /\.(rgl|forge)$/i.test(active.uri.fsPath) ? path.relative(folder.uri.fsPath, active.uri.fsPath) : undefined;
+    await vscode.tasks.executeTask(createTask({ command: "format", file, check }, folder));
+}
+
+/** `rgl doc` : le site de documentation du projet (out/docs). */
+async function runDoc() {
+    const { folder } = currentFolder();
+    if (folder) await vscode.tasks.executeTask(createTask({ command: "doc" }, folder));
+}
+
 /** @param {vscode.ExtensionContext} context */
 async function activate(context) {
     storage = context.globalStorageUri.fsPath;
@@ -233,6 +265,11 @@ async function activate(context) {
         vscode.commands.registerCommand("rgl.run", () => runCommand("exec")),
         vscode.commands.registerCommand("rgl.runRelease", () => runCommand("exec", true)),
         vscode.commands.registerCommand("rgl.check", () => runCommand("check")),
+        vscode.commands.registerCommand("rgl.test", () => runTests()),
+        vscode.commands.registerCommand("rgl.testRelease", () => runTests(true)),
+        vscode.commands.registerCommand("rgl.formatFile", () => runFormat()),
+        vscode.commands.registerCommand("rgl.formatCheck", () => runFormat(true)),
+        vscode.commands.registerCommand("rgl.doc", () => runDoc()),
         // Un paquet récupéré ou retiré change le cache, que le serveur de langage lit : il relit tout quand la commande est finie.
         vscode.tasks.onDidEndTaskProcess(async event => {
             const definition = event.execution.task.definition;

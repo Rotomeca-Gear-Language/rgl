@@ -2,7 +2,7 @@
   "name": "rgl",
   "displayName": "RGL",
   "description": "RGL et composants Paper : coloration, diagnostics, autocomplétion, survol, signatures et navigation.",
-  "version": "0.21.0",
+  "version": "0.23.0",
   "publisher": "rotomeca",
   "license": "UNLICENSED",
   "icon": "images/rgl.png",
@@ -126,6 +126,32 @@
         "title": "Vérifier le projet",
         "category": "RGL",
         "icon": "$(check)"
+      },
+      {
+        "command": "rgl.test",
+        "title": "Lancer les tests (@test)",
+        "category": "RGL",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "rgl.testRelease",
+        "title": "Lancer les tests en release",
+        "category": "RGL"
+      },
+      {
+        "command": "rgl.formatFile",
+        "title": "Formater avec rgl format",
+        "category": "RGL"
+      },
+      {
+        "command": "rgl.formatCheck",
+        "title": "Vérifier le formatage (rgl format --check)",
+        "category": "RGL"
+      },
+      {
+        "command": "rgl.doc",
+        "title": "Générer le site de documentation",
+        "category": "RGL"
       },
       {
         "command": "rgl.debug",

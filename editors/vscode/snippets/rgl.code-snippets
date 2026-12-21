@@ -80,6 +80,11 @@
     "body": ["annotation ${1:exigeRole}(params [${2:Role}] ${3:roles}) = @before(${4:controle}(${3:roles}));"],
     "description": "Déclare une annotation : un paquet d'annotations de base, développé à la compilation"
   },
+  "Test unitaire": {
+    "prefix": "test",
+    "body": ["@test", "gear ${1:nom}(): void {", "    ${2:std.assertEqual(1, 1);}", "}"],
+    "description": "Un gear @test d'un fichier *.test.rgl, lancé par rgl test"
+  },
   "Contrôle avant un gear": {
     "prefix": "before",
     "body": ["@before(${1:controle})"],

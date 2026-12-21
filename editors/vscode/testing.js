@@ -1,7 +1,7 @@
 "use strict";
-// Les tests RGL dans l'explorateur de tests. Un test est un fichier `nom.test.rgl` : il se lance seul (`rgl exec nom.test.rgl`) et réussit s'il rend
-// le code 0. Les vérifications de la std (`Test`) écrivent « ÉCHEC (fichier:ligne:colonne) : raison » sur la sortie d'erreur et arrêtent le programme
-// avec le code 1 ; ce fichier lit ce rapport. Il ne dépend pas de VS Code.
+// Les tests RGL dans l'explorateur de tests. Un test est un fichier `nom.test.rgl` : il se lance par `rgl test nom.test.rgl` (un processus par gear `@test`) et
+// le rapport donne une ligne « ✓ nom » ou « ✗ nom » par test. Les vérifications de la std (`Test`) écrivent « ÉCHEC (fichier:ligne:colonne) : raison » ;
+// ce fichier lit ces rapports. Il ne dépend pas de VS Code.
 
 const path = require("path");
 const { commandLine } = require("./tasks");
@@ -18,9 +18,29 @@ function testName(file) {
     return path.basename(file).slice(0, -TEST_SUFFIX.length);
 }
 
-/** La ligne de commande qui lance un fichier de test en debug. */
-function runCommand(file, compiler) {
-    return commandLine({ command: "exec", file }, compiler);
+/** La ligne de commande qui lance les `@test` d'un fichier de test en debug (`filter` : un seul test, par son nom). */
+function runCommand(file, compiler, filter) {
+    return commandLine({ command: "test", file, filter }, compiler);
+}
+
+/**
+ * Les résultats que `rgl test` écrit : « ✓ nom (12 ms) » ou « ✗ nom (12 ms, code 1) » suivi des lignes indentées de sa sortie.
+ * @param {string} output La sortie de `rgl test`.
+ * @returns {{ name: string, passed: boolean, details: string }[]}
+ */
+function parseReport(output) {
+    const text = output.replace(/\x1b\[[0-9;]*m/g, "");
+    const results = [];
+    for (const line of text.split(/\r?\n/)) {
+        const head = /^\s+([✓✗]) (.+?) \(\d+ ms(?:, code -?\d+)?\)\s*$/u.exec(line);
+        if (head) {
+            results.push({ name: head[2], passed: head[1] === "✓", details: "" });
+        } else if (results.length > 0 && /^\s{6}\S/.test(line) && !results[results.length - 1].passed) {
+            const last = results[results.length - 1];
+            last.details += (last.details ? "\n" : "") + line.trim();
+        }
+    }
+    return results;
 }
 
 /**
@@ -51,4 +71,4 @@ function readFailure(output) {
     return { message: tail.length > 0 ? tail : "le test a échoué sans rien écrire" };
 }
 
-module.exports = { TEST_SUFFIX, isTestFile, testName, runCommand, readFailure };
+module.exports = { TEST_SUFFIX, isTestFile, testName, runCommand, parseReport, readFailure };

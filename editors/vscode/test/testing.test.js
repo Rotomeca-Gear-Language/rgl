@@ -1,14 +1,20 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { isTestFile, testName, runCommand, readFailure } = require("../testing");
+const { isTestFile, testName, runCommand, parseReport, readFailure } = require("../testing");
 
 assert.equal(isTestFile("C:\\p\\addition.test.rgl"), true);
 assert.equal(isTestFile("main.rgl"), false);
 assert.equal(isTestFile("x.test.forge"), false);
 assert.equal(testName("C:\\p\\addition.test.rgl"), "addition");
 
-assert.deepEqual(runCommand("a.test.rgl", "rgl"), { command: "rgl", args: ["exec", "a.test.rgl"] });
-assert.deepEqual(runCommand("a.test.rgl", "C:/x/rgl.dll"), { command: "dotnet", args: ["C:/x/rgl.dll", "exec", "a.test.rgl"] });
+assert.deepEqual(runCommand("a.test.rgl", "rgl"), { command: "rgl", args: ["test", "a.test.rgl"] });
+assert.deepEqual(runCommand("a.test.rgl", "C:/x/rgl.dll"), { command: "dotnet", args: ["C:/x/rgl.dll", "test", "a.test.rgl"] });
+assert.deepEqual(runCommand("a.test.rgl", "rgl", "somme"), { command: "rgl", args: ["test", "a.test.rgl", "--filter", "somme"] });
+
+// Le rapport de `rgl test` : un résultat par gear @test, la sortie d'un échec gardée.
+assert.deepEqual(parseReport("addition.test.rgl\n  ✓ somme (120 ms)\n  ✗ produit (95 ms, code 1)\n      ÉCHEC (a.test.rgl:9:5) : attendu 6, reçu 5\n      suite\n\n2 test(s) : 1 réussi(s), 1 échoué(s).\n"),
+    [{ name: "somme", passed: true, details: "" }, { name: "produit", passed: false, details: "ÉCHEC (a.test.rgl:9:5) : attendu 6, reçu 5\nsuite" }]);
+assert.deepEqual(parseReport("Aucun test @test trouvé.\n"), []);
 
 // Le rapport des vérifications de la std : le dernier ÉCHEC, avec sa place (un chemin Windows contient des deux-points).
 assert.deepEqual(readFailure("1 ok\nÉCHEC (C:\\p\\add.test.rgl:12:5) : attendu 4, reçu 5 - somme\n"),

@@ -1,19 +1,20 @@
-// L'explorateur de tests : chaque fichier `nom.test.rgl` du projet est un test. « Exécuter » lance `rgl exec` dessus (compilation en debug comprise) :
-// le code 0 est un succès, sinon le rapport d'échec (« ÉCHEC (fichier:ligne:colonne) : raison », ou l'erreur de compilation) se pose sur sa ligne.
+// L'explorateur de tests : chaque fichier `nom.test.rgl` du projet est un test. « Exécuter » lance `rgl test` dessus (compilation en debug comprise) :
+// chaque gear `@test` du fichier devient un test fils, réussi ou échoué ; un échec garde son rapport (« ÉCHEC (fichier:ligne:colonne) : raison », ou l'erreur
+// de compilation) posé sur sa ligne.
 // « Déboguer » passe par la session de débogage RGL.
 
 const path = require("path");
 const { spawn } = require("child_process");
 const vscode = require("vscode");
 const { findProject } = require("./debug");
-const { testName, runCommand, readFailure } = require("./testing");
+const { testName, runCommand, parseReport, readFailure } = require("./testing");
 
 const PATTERN = "**/*.test.rgl";
 const EXCLUDE = "**/{out,node_modules,.git}/**";
 
 /** Lance un test ; rend son code de sortie et tout ce qu'il a écrit. */
-function execute(file, compiler, cwd, token, onOutput) {
-    const { command, args } = runCommand(file, compiler);
+function execute(file, compiler, cwd, token, onOutput, filter) {
+    const { command, args } = runCommand(file, compiler, filter);
     return new Promise(resolve => {
         let output = "";
         const child = spawn(command, args, { cwd, env: { ...process.env, NO_COLOR: "1" } });
@@ -71,24 +72,55 @@ function registerTests(context, compilerPath) {
         const run = controller.createTestRun(request);
         for (const item of selected(request)) {
             if (token.isCancellationRequested) break;
-            const file = item.uri.fsPath;
+            // Un test fils (un gear `@test`) se relance seul par son nom ; le fichier relance tous les siens.
+            const parent = item.parent ?? item;
+            const file = parent.uri.fsPath;
+            const filter = item.parent ? item.label : undefined;
             const root = findProject(file)?.root ?? path.dirname(file);
             run.started(item);
             const started = Date.now();
-            const { code, output } = await execute(file, compilerPath(), root, token, text => run.appendOutput(text.replace(/\r?\n/g, "\r\n"), undefined, item));
+            const { code, output } = await execute(file, compilerPath(), root, token, text => run.appendOutput(text.replace(/\r?\n/g, "\r\n"), undefined, item), filter);
             const duration = Date.now() - started;
             if (token.isCancellationRequested) {
                 run.skipped(item);
-            } else if (code === 0) {
-                run.passed(item, duration);
-            } else {
-                const failure = readFailure(output);
-                const message = new vscode.TestMessage(failure.message);
-                if (failure.file && failure.line) {
-                    const where = path.isAbsolute(failure.file) ? failure.file : path.resolve(root, failure.file);
-                    message.location = new vscode.Location(vscode.Uri.file(where), new vscode.Position(failure.line - 1, Math.max(0, (failure.column ?? 1) - 1)));
+                continue;
+            }
+
+            const results = parseReport(output);
+            const failureMessage = (text, where) => {
+                const message = new vscode.TestMessage(text);
+                if (where?.file && where.line) {
+                    const target = path.isAbsolute(where.file) ? where.file : path.resolve(root, where.file);
+                    message.location = new vscode.Location(vscode.Uri.file(target), new vscode.Position(where.line - 1, Math.max(0, (where.column ?? 1) - 1)));
                 }
-                run.failed(item, message, duration);
+                return message;
+            };
+
+            if (results.length === 0) {
+                // Aucun résultat : le fichier n'a pas compilé, ou n'a pas de @test.
+                if (code === 0) run.passed(item, duration);
+                else {
+                    const failure = readFailure(output);
+                    run.failed(item, failureMessage(failure.message, failure), duration);
+                }
+                continue;
+            }
+
+            if (!item.parent) {
+                item.children.replace(results.map(result => item.children.get(result.name) ?? controller.createTestItem(`${item.id}#${result.name}`, result.name, item.uri)));
+            }
+            for (const result of results) {
+                const child = item.parent ? (item.label === result.name ? item : undefined) : item.children.get(result.name);
+                if (!child) continue;
+                if (result.passed) run.passed(child);
+                else {
+                    const failure = readFailure(result.details);
+                    run.failed(child, failureMessage(result.details || failure.message, failure));
+                }
+            }
+            if (!item.parent) {
+                if (results.every(result => result.passed) && code === 0) run.passed(item, duration);
+                else run.failed(item, new vscode.TestMessage("des tests ont échoué"), duration);
             }
         }
         run.end();
