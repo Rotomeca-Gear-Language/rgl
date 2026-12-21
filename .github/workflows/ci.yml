@@ -179,3 +179,53 @@ jobs:
           path: test-results
           if-no-files-found: ignore
           retention-days: 14
+
+  # La documentation de la bibliothèque standard et du runtime C++ (Doxygen) : générée sur main seulement, gardée en artefact.
+  # Elle prouve aussi que « rgl setup » installe Doxygen et que « rgl doc --cpp » tourne de bout en bout sous Linux.
+  docs:
+    name: documentation (std + runtime C++)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Construire
+        run: dotnet build rgl.csproj --configuration Release
+
+      # Doxygen vient de « rgl setup » (version et empreinte figées dans tools/toolchain.json), comme chez l'utilisateur.
+      - name: Installer Doxygen avec rgl setup
+        run: dotnet run --project rgl.csproj --configuration Release --no-build -- setup --no-path
+
+      # La std n'est pas un projet : on en fait un qui importe chacun de ses fichiers, pour que « rgl doc » les décrive tous.
+      - name: Préparer le projet de la std
+        run: |
+          mkdir -p "$RUNNER_TEMP/std-doc"
+          cp -r std/. "$RUNNER_TEMP/std-doc/"
+          echo '{ "name": "std", "version": "1.0.0", "rgl": "A.a" }' > "$RUNNER_TEMP/std-doc/rgl.json"
+          python3 - <<'PY'
+          import os
+          p = os.environ["RUNNER_TEMP"] + "/std-doc"
+          names = sorted(os.path.splitext(f)[0] for f in os.listdir(p) if f.endswith(".forge") and f != "Errors.forge")
+          open(p + "/main.rgl", "w", encoding="utf-8").write("".join(f"import {n};\n" for n in names if n.isidentifier()) + "!train |> done;\n")
+          PY
+
+      - name: Générer la documentation
+        run: dotnet run --project rgl.csproj --configuration Release --no-build -- doc -d "$RUNNER_TEMP/std-doc" --cpp
+
+      - name: Vérifier la sortie
+        run: |
+          test -f "$RUNNER_TEMP/std-doc/out/docs/index.html"
+          test -f "$RUNNER_TEMP/std-doc/out/docs/cpp/index.html"
+          test "$(find "$RUNNER_TEMP/std-doc/out/docs/api" -name '*.html' | wc -l)" -gt 100
+
+      - name: Garder la documentation
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation
+          path: ${{ runner.temp }}/std-doc/out/docs
+          retention-days: 30
