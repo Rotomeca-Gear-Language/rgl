@@ -80,6 +80,3 @@ a:hover { color: var(--ds-text-link-hover); }
 .toc a.sub { padding-left: 1.5rem; font-family: var(--font-mono); font-size: .8125rem; }
 
 @media (prefers-reduced-motion: reduce) { .rgl * { animation: none !important; } }
-
-/* Le bouton « Site web » du menu : un lien vers le site de RGL, mis en avant. */
-.rgl nav a.rd-website { border: 1px solid currentColor; border-radius: 6px; padding: .15rem .6rem; }

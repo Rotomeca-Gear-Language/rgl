@@ -99,7 +99,7 @@ internal sealed partial class DocSiteBuilder
         sb.Append("<rds-header>\n<a slot=\"brand\" class=\"rd-brand\" href=\"").Append(_Rel(from, _Home)).Append("\"><rds-icon name=\"settings\" size=\"lg\"></rds-icon>")
             .Append(DocHtml.Escape(_input.ProjectName)).Append(" <small>/ doc</small></a>\n<nav slot=\"nav\"><a href=\"").Append(_Rel(from, _Home)).Append('"').Append(current == _Home ? " aria-current=\"page\"" : "")
             .Append(">Accueil</a><a href=\"").Append(apiLink).Append('"').Append(current is not null && current != _Home ? " aria-current=\"page\"" : "").Append(">Référence API</a>").Append(_input.CppRuntime ? "<a href=\"" + _Rel(from, CppRuntimeDocs.Folder + "/index.html") + "\">Runtime C++</a>" : "")
-            .Append(_input.Website is { } website ? "<a class=\"rd-website\" href=\"" + DocHtml.Escape(website) + "\" rel=\"noopener\">Site web</a>" : "").Append("</nav>\n");
+            .Append(_input.Website is { } website ? "<a href=\"" + DocHtml.Escape(website) + "\" rel=\"noopener\">Site web</a>" : "").Append("</nav>\n");
         if (_input.Version is { Length: > 0 } version) sb.Append("<rds-badge slot=\"actions\" tone=\"brand\">v").Append(DocHtml.Escape(version)).Append("</rds-badge>\n");
         sb.Append("<rds-icon-button slot=\"actions\" icon=\"moon\" label=\"Basculer le mode nuit\" toggle id=\"rgl-theme-toggle\"></rds-icon-button>\n</rds-header>\n");
 

@@ -263,6 +263,7 @@ public class DocSiteTests
         Assert.Contains("href=\"https://exemple.test/rgl\" rel=\"noopener\">Site web</a>", home);
         Assert.True(home.IndexOf("Runtime C++</a>", StringComparison.Ordinal) < home.IndexOf(">Site web</a>", StringComparison.Ordinal));
         Assert.Contains("href=\"accueil.html\"", home);
+        Assert.DoesNotContain("rd-website", home); // même bouton que « Runtime C++ » : aucun style à part
         Assert.Contains("href=\"../accueil.html\">← Documentation RGL", Read(directory, "cpp/index.html"));
     }
 
