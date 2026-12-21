@@ -11,7 +11,7 @@ namespace Rgl.Cli;
 internal sealed class SetupException(string message) : Exception(message);
 
 /// <summary>
-/// Installe la chaîne de compilation C++ (Zig) et, sous Windows x86_64, OpenSSL dans le dossier <c>tools/</c> à côté de l'exécutable.
+/// Installe la chaîne de compilation C++ (Zig), Doxygen (Windows et Linux x86_64, pour <c>rgl doc --cpp</c>) et, sous Windows x86_64, OpenSSL dans le dossier <c>tools/</c> à côté de l'exécutable.
 /// Les versions viennent de <c>tools/toolchain.json</c>, embarqué dans le compilateur ; c'est la même installation que fait
 /// <c>tools/fetch-tools.cs</c> dans le dépôt, mais disponible dans l'exécutable distribué.
 /// </summary>
@@ -41,8 +41,31 @@ internal sealed class ToolInstaller(string toolsDirectory, TextWriter output)
                 : throw new SetupException($"toolchain.json : « openssl » doit avoir une clé « {key} »");
             openSsl = new OpenSslConfig(Text("version"), Text("url"), Text("sha256"));
         }
-        return new ToolchainConfig(version, openSsl);
+
+        DoxygenConfig? doxygen = null;
+        if (root.TryGetProperty("doxygen", out var doxygenNode))
+        {
+            var key = _DoxygenPlatform();
+            if (key is not null && doxygenNode.TryGetProperty(key, out var entry))
+            {
+                string Text(JsonElement element, string name) => element.TryGetProperty(name, out var e) && e.GetString() is { } value
+                    ? value
+                    : throw new SetupException($"toolchain.json : « doxygen » / « {key} » doit avoir une clé « {name} »");
+                doxygen = new DoxygenConfig(Text(doxygenNode, "version"), Text(entry, "url"), Text(entry, "sha256"));
+            }
+        }
+        return new ToolchainConfig(version, openSsl, doxygen);
     }
+
+    /// <summary>La clé de <c>toolchain.json</c> pour Doxygen sur ce système ; <see langword="null"/> si aucune version n'est publiée pour lui.</summary>
+    private static string? _DoxygenPlatform() =>
+        RuntimeInformation.OSArchitecture != Architecture.X64 ? null
+        : OperatingSystem.IsWindows() ? "windows-x64"
+        : OperatingSystem.IsLinux() ? "linux-x64"
+        : null;
+
+    /// <summary>L'exécutable de Doxygen que <c>rgl setup</c> installe sous <paramref name="toolsDirectory"/>.</summary>
+    public static string DoxygenExecutable(string toolsDirectory) => Path.Combine(toolsDirectory, "doxygen", OperatingSystem.IsWindows() ? "doxygen.exe" : "doxygen");
 
     /// <summary>Installe Zig puis OpenSSL ; ce qui est déjà à la bonne version est laissé tel quel sauf avec <paramref name="force"/>.</summary>
     public async Task InstallAsync(ToolchainConfig config, bool force)
@@ -66,6 +89,9 @@ internal sealed class ToolInstaller(string toolsDirectory, TextWriter output)
 
         if (config.OpenSsl is { } openSsl && OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.X64)
             await _InstallOpenSslAsync(http, openSsl, force);
+
+        if (config.Doxygen is { } doxygen)
+            await _InstallDoxygenAsync(http, doxygen, force);
     }
 
     private async Task<bool> _IsZigInstalledAsync(string version)
@@ -182,6 +208,49 @@ internal sealed class ToolInstaller(string toolsDirectory, TextWriter output)
         }
     }
 
+    private async Task _InstallDoxygenAsync(HttpClient http, DoxygenConfig config, bool force)
+    {
+        var directory = Path.Combine(toolsDirectory, "doxygen");
+        var versionFile = Path.Combine(directory, "version.txt");
+        if (!force && File.Exists(DoxygenExecutable(toolsDirectory)) && File.Exists(versionFile) && File.ReadAllText(versionFile).Trim() == config.Version)
+        {
+            output.WriteLine($"Doxygen {config.Version} est déjà installé dans {directory}.");
+            return;
+        }
+
+        var work = Path.Combine(toolsDirectory, $".doxygen-install-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(work);
+        try
+        {
+            var url = new Uri(config.Url);
+            var archive = Path.Combine(work, Path.GetFileName(url.LocalPath));
+            await _DownloadAsync(http, url, config.Sha256, archive, 0);
+
+            var extract = Path.Combine(work, "extract");
+            Directory.CreateDirectory(extract);
+            output.WriteLine("Décompression…");
+            if (archive.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) ZipFile.ExtractToDirectory(archive, extract);
+            else if (await _RunAsync("tar", ["-xzf", archive, "-C", extract]) is null)
+                throw new SetupException("la décompression de Doxygen a échoué : vérifie que « tar » est installé");
+
+            // L'exécutable est à la racine (Windows) ou dans bin/ d'un dossier racine (Linux) : on garde son dossier.
+            var name = Path.GetFileName(DoxygenExecutable(toolsDirectory));
+            var executable = Directory.EnumerateFiles(extract, name, SearchOption.AllDirectories).OrderBy(f => f.Length).FirstOrDefault()
+                ?? throw new SetupException($"archive de Doxygen inattendue : « {name} » est absent");
+
+            _DeleteQuietly(directory);
+            Directory.Move(Path.GetDirectoryName(executable)!, directory);
+            File.WriteAllText(versionFile, config.Version);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(DoxygenExecutable(toolsDirectory), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            output.WriteLine($"Installé : Doxygen {config.Version} dans {directory}");
+        }
+        finally
+        {
+            _DeleteQuietly(work);
+        }
+    }
+
     private async Task _DownloadAsync(HttpClient http, Uri url, string expectedSha256, string destination, long expectedSize)
     {
         output.WriteLine($"Téléchargement de {url}");
@@ -254,7 +323,10 @@ internal sealed class ToolInstaller(string toolsDirectory, TextWriter output)
 }
 
 /// <summary>Versions des outils figées dans <c>tools/toolchain.json</c>.</summary>
-internal sealed record ToolchainConfig(string ZigVersion, OpenSslConfig? OpenSsl);
+internal sealed record ToolchainConfig(string ZigVersion, OpenSslConfig? OpenSsl, DoxygenConfig? Doxygen = null);
+
+/// <summary>Doxygen figé dans <c>tools/toolchain.json</c>, pour le système courant.</summary>
+internal sealed record DoxygenConfig(string Version, string Url, string Sha256);
 
 /// <summary>Paquet OpenSSL figé dans <c>tools/toolchain.json</c>.</summary>
 internal sealed record OpenSslConfig(string Version, string Url, string Sha256);

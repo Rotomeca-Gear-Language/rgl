@@ -103,6 +103,9 @@ internal enum DocAction
 
     /// <summary><c>rgl doc check</c> : vérifie les commentaires de documentation.</summary>
     Check,
+
+    /// <summary><c>rgl doc</c> : écrit la référence de l'API et le site statique (<c>index.html</c>, <c>api/</c>).</summary>
+    Site,
 }
 
 /// <summary>Ligne de commande analysée.</summary>
@@ -114,6 +117,8 @@ internal enum DocAction
 /// <param name="Release">Build de release (<c>--release</c>) : le plus rapide, puis le plus léger. Sinon, build de debug.</param>
 /// <param name="EmitAsm">Arrêt après la production de l'assembleur du C++ généré (<c>--emit-asm</c>).</param>
 /// <param name="Doc">L'action de <c>rgl doc</c>.</param>
+/// <param name="IncludePrivate">Avec <c>rgl doc --private</c> : le site décrit aussi ce qu'un autre fichier ne peut pas voir.</param>
+/// <param name="CppRuntime">Avec <c>rgl doc --cpp</c> : documente aussi le runtime C++ par Doxygen et relie les deux sites.</param>
 /// <param name="Strict">Avec <c>rgl doc check --strict</c> : un avertissement de documentation fait échouer la commande ; avec <c>rgl check --strict</c> : un symbole natif utilisé et non converti.</param>
 /// <param name="Cache">L'action de <c>rgl cache</c>.</param>
 /// <param name="All">Avec <c>rgl check --all</c> : liste aussi les symboles non convertis que rien n'utilise.</param>
@@ -142,6 +147,8 @@ internal sealed record CommandLine(
     bool EmitAsm = false,
     DocAction Doc = DocAction.Check,
     bool Strict = false,
+    bool IncludePrivate = false,
+    bool CppRuntime = false,
     CacheAction Cache = CacheAction.Size,
     bool All = false,
     string? Class = null,
@@ -438,20 +445,17 @@ internal static class CommandLineParser
     }
 
     /// <summary>
-    /// Analyse <c>rgl doc &lt;build|check&gt;</c> : un fichier ou <c>-d &lt;dossier&gt;</c> (exactement l'un des deux) et, pour <c>check</c>, <c>--strict</c>.
+    /// Analyse <c>rgl doc [build|check] [fichier | -d dossier]</c> : sans action, le site ; <c>build</c> et <c>check</c> attendent un fichier ou <c>-d &lt;dossier&gt;</c>
+    /// (exactement l'un des deux), le site accepte aussi le dossier courant ; <c>--strict</c> pour <c>check</c>, <c>--private</c> pour le site.
     /// </summary>
     private static CommandLine? ParseDoc(IReadOnlyList<string> args, DiagnosticBag diagnostics)
     {
-        if (args.Count < 2 || args[1] is not ("build" or "check"))
-        {
-            diagnostics.Error("« rgl doc » attend « build » ou « check »");
-            return null;
-        }
-
-        var action = args[1] == "build" ? DocAction.Build : DocAction.Check;
+        var action = args.Count >= 2 && args[1] == "build" ? DocAction.Build : args.Count >= 2 && args[1] == "check" ? DocAction.Check : DocAction.Site;
+        var first = action == DocAction.Site ? 1 : 2;
+        var label = action switch { DocAction.Build => "rgl doc build", DocAction.Check => "rgl doc check", _ => "rgl doc" };
         string? file = null, directory = null;
-        var strict = false;
-        for (var i = 2; i < args.Count; i++)
+        bool strict = false, includePrivate = false, cpp = false;
+        for (var i = first; i < args.Count; i++)
         {
             switch (args[i])
             {
@@ -466,8 +470,14 @@ internal static class CommandLineParser
                 case "--strict" when action == DocAction.Check:
                     strict = true;
                     break;
+                case "--private" when action == DocAction.Site:
+                    includePrivate = true;
+                    break;
+                case "--cpp" when action == DocAction.Site:
+                    cpp = true;
+                    break;
                 case var option when option.StartsWith('-'):
-                    diagnostics.Error($"option inconnue « {option} » pour « rgl doc {args[1]} »");
+                    diagnostics.Error($"option inconnue « {option} » pour « {label} »");
                     return null;
                 default:
                     if (file is not null)
@@ -485,13 +495,13 @@ internal static class CommandLineParser
             diagnostics.Error("donner un fichier ou « -d <dossier> », pas les deux");
             return null;
         }
-        if (file is null && directory is null)
+        if (action != DocAction.Site && file is null && directory is null)
         {
-            diagnostics.Error($"« rgl doc {args[1]} » attend un fichier .rgl ou « -d <dossier> »");
+            diagnostics.Error($"« {label} » attend un fichier .rgl ou « -d <dossier> »");
             return null;
         }
 
-        return new CommandLine(CommandKind.Doc, file, directory, Doc: action, Strict: strict);
+        return new CommandLine(CommandKind.Doc, file, directory, Doc: action, Strict: strict, IncludePrivate: includePrivate, CppRuntime: cpp);
     }
 
     /// <summary>Analyse <c>rgl check [fichier.rgl | -d dossier] [--all] [--strict]</c> : sans fichier ni dossier, le projet du dossier courant.</summary>

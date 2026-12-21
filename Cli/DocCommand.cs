@@ -1,5 +1,7 @@
 using Rgl.Diagnostics;
 using Rgl.Docs;
+using Rgl.Build.Toolchain;
+using Rgl.Docs.Site;
 using Rgl.Project;
 using Rgl.Project.Packages;
 using Rgl.Text;
@@ -7,7 +9,7 @@ using Rgl.Text;
 namespace Rgl.Cli;
 
 /// <summary>
-/// <c>rgl doc build</c> et <c>rgl doc check</c> : lisent les commentaires <c>///</c> du projet, de ses fichiers importés et de la std
+/// <c>rgl doc</c> (le site), <c>rgl doc build</c> et <c>rgl doc check</c> : lisent les commentaires <c>///</c> du projet, de ses fichiers importés et de la std
 /// (pour résoudre les références), puis vérifient ceux du projet ou écrivent la référence de son API. La documentation n'est
 /// jamais lue par <c>compile</c> : elle ne fait pas échouer un build.
 /// </summary>
@@ -20,7 +22,7 @@ internal static class DocCommand
     {
         var load = new DiagnosticBag();
         var documents = new DiagnosticBag();
-        var code = Load(commandLine, context, load, documents, out var project, out var entries, out var own);
+        var code = Load(commandLine, context, load, documents, out var project, out var entries, out var own, out var descriptions);
         _Report(load, context);
         if (code != CliRunner.Success) return code;
 
@@ -36,6 +38,50 @@ internal static class DocCommand
         }
 
         var folder = Path.Combine(project!.RootDirectory, "out", OutputFolder);
+        if (commandLine.Doc == DocAction.Site)
+        {
+            var doxygen = context.Doxygen ?? new ProcessDoxygenRunner(context.CacheRoot);
+            string? runtime = null;
+            if (commandLine.CppRuntime)
+            {
+                if (!doxygen.IsAvailable)
+                {
+                    context.Error.WriteLine("erreur : « rgl doc --cpp » a besoin de Doxygen, introuvable. Lance « rgl setup » pour l'installer (ou mets-le dans le PATH, ou donne son chemin par la variable RGL_DOXYGEN).");
+                    return CliRunner.Failure;
+                }
+                runtime = EmbeddedRuntime.Extract(context.CacheRoot);
+                if (runtime is null)
+                {
+                    context.Error.WriteLine("erreur : les sources du runtime C++ ne sont pas disponibles.");
+                    return CliRunner.Failure;
+                }
+            }
+            var readmePath = Path.Combine(project.RootDirectory, "README.md");
+            var input = new DocSiteInput(project.Name, project.Manifest?.Version, File.Exists(readmePath) ? File.ReadAllText(readmePath) : null, ownEntries, descriptions, project.RootDirectory,
+                commandLine.IncludePrivate, CppRuntime: runtime is not null);
+            var pages = DocSiteBuilder.Build(input);
+            DocSiteWriter.Write(folder, pages);
+            File.WriteAllText(Path.Combine(folder, "api.json"), DocExporter.Json(project.Name, ownEntries));
+            File.WriteAllText(Path.Combine(folder, "api.xml"), DocExporter.Xml(project.Name, ownEntries));
+            if (runtime is not null)
+            {
+                var cppFolder = Path.Combine(folder, CppRuntimeDocs.Folder);
+                Directory.CreateDirectory(cppFolder);
+                var configuration = Path.Combine(folder, "Doxyfile");
+                File.WriteAllText(configuration, CppRuntimeDocs.Doxyfile(runtime, cppFolder));
+                var result = doxygen.Run(folder, configuration);
+                File.Delete(configuration);
+                if (result is not { Exit: 0 })
+                {
+                    context.Error.WriteLine("erreur : Doxygen a échoué" + (result is { } failed ? " :\n" + failed.Output : "."));
+                    return CliRunner.Failure;
+                }
+                CppRuntimeDocs.LinkBack(cppFolder);
+            }
+            context.Out.WriteLine($"Site de documentation écrit dans {Path.GetRelativePath(context.WorkingDirectory, folder)} (index.html, {pages.Count - 1} page(s) d'API, api.json, api.xml) : {documented.Count} élément(s) documenté(s) sur {ownEntries.Count}.");
+            return CliRunner.Success;
+        }
+
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "api.json"), DocExporter.Json(project.Name, ownEntries));
         File.WriteAllText(Path.Combine(folder, "api.xml"), DocExporter.Xml(project.Name, ownEntries));
@@ -48,10 +94,11 @@ internal static class DocCommand
     /// problèmes de documentation à <paramref name="documents"/>.
     /// </summary>
     private static int Load(CommandLine commandLine, CliContext context, DiagnosticBag load, DiagnosticBag documents,
-        out RglProject? project, out IReadOnlyList<DocEntry> entries, out HashSet<string> own)
+        out RglProject? project, out IReadOnlyList<DocEntry> entries, out HashSet<string> own, out Dictionary<string, string> descriptions)
     {
         entries = [];
         own = [];
+        descriptions = [];
         project = RglProject.Load(commandLine.File, commandLine.Directory, context.WorkingDirectory, load);
         if (project is null) return CliRunner.Failure;
 
@@ -69,7 +116,11 @@ internal static class DocCommand
             // Les commentaires de la std ne se vérifient pas ici : ils ne servent qu'à résoudre les références.
             var isOwn = !StdLibrary.Contains(module.Unit.Span.Source.Path);
             all.AddRange(DocCollector.Collect(module.Name, module.Unit, isOwn ? documents : null));
-            if (isOwn) own.Add(module.Name);
+            if (isOwn)
+            {
+                own.Add(module.Name);
+                if (module.Unit.Header?.Description is { } description) descriptions[module.Name] = description.Text.Trim().Trim('\'', '"');
+            }
         }
 
         DocValidator.Validate(all, documents, own);

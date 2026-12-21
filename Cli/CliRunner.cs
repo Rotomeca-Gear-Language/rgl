@@ -29,10 +29,11 @@ namespace Rgl.Cli;
 /// <param name="Launcher">Lance un ancien compilateur ; <see langword="null"/> pour un vrai processus.</param>
 /// <param name="Ask">Pose une question à l'utilisateur et rend sa réponse ; <see langword="null"/> sans terminal interactif.</param>
 /// <param name="Security">Les versions de sécurité connues ; <see langword="null"/> pour <see cref="SecurityReleases.Known"/>. Les tests y mettent les leurs.</param>
+/// <param name="Doxygen">Le Doxygen de <c>rgl doc --cpp</c> ; <see langword="null"/> pour celui du système (ou de <c>RGL_DOXYGEN</c>). Les tests y mettent un faux.</param>
 /// <param name="DiskSize">La taille du disque du cache, en octets, qui remplace celle que le système donne ; sert aux tests de l'avertissement du cache.</param>
 internal sealed record CliContext(TextWriter Out, TextWriter Error, string WorkingDirectory, string CacheRoot, bool Color = false, ICompilerToolchain? Toolchain = null,
     Stream? Input = null, Stream? Output = null, long? DiskSize = null, IPackageSource? Packages = null, IGitRunner? Git = null, IIndexSource? Index = null, IGistSource? Gists = null,
-    RglVersion? Compiler = null, IToolchainSource? OldCompilers = null, ICompilerLauncher? Launcher = null, Func<string, string?>? Ask = null, IReadOnlyList<SecurityReleases.Release>? Security = null);
+    RglVersion? Compiler = null, IToolchainSource? OldCompilers = null, ICompilerLauncher? Launcher = null, Func<string, string?>? Ask = null, IReadOnlyList<SecurityReleases.Release>? Security = null, IDoxygenRunner? Doxygen = null);
 
 /// <summary>Exécute une commande <c>rgl</c> et renvoie le code de sortie du processus.</summary>
 internal static class CliRunner
@@ -73,6 +74,7 @@ internal static class CliRunner
                                     Écrit le squelette d'un fichier forge: descriptor pour une classe C++
           cache --size              Taille du cache de RGL (Ko, Mo ou Go)
           cache clear               Vide le cache de RGL (tout se recalcule au build suivant)
+          doc [-d dossier]          Écrit le site de documentation (out/docs : index.html, api/, api.json, api.xml)
           doc build <fichier.rgl>   Écrit la référence de l'API (out/docs/api.json et api.xml)
           doc check <fichier.rgl>   Vérifie les commentaires de documentation (///)
           lsp                       Serveur de langage pour les éditeurs (entrée et sortie standard)
@@ -102,6 +104,8 @@ internal static class CliRunner
           --no-path                 Ne propose pas d'ajouter rgl au PATH
 
         Options de doc (avec -d <dossier> comme compile) :
+          --private                 Avec doc : le site décrit aussi ce qui n'est pas visible des autres fichiers
+          --cpp                     Avec doc : documente aussi le runtime C++ par Doxygen (out/docs/cpp) et relie les deux
           --strict                  Avec doc check : un avertissement de documentation fait échouer
 
         Options de descriptor :

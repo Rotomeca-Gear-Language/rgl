@@ -1,0 +1,82 @@
+/* Feuille propre au site de rgl doc : la mise en page, la coloration du code et l'arborescence. Que des tokens --ds-*. */
+body { margin: 0; }
+a { color: var(--ds-text-link); }
+a:hover { color: var(--ds-text-link-hover); }
+
+.rgl {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  color: var(--ds-body-text-color);
+  background-color: var(--ds-body-background-color);
+  background-image: radial-gradient(color-mix(in srgb, var(--ds-border-strong) 22%, transparent) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+.rgl h1, .rgl h2, .rgl h3 { font-family: var(--font-display); color: var(--ds-text-default); }
+.rgl code, .rgl pre { font-family: var(--font-mono); }
+.rgl :not(pre) > code { font-size: .875em; padding: .1em .35em; border-radius: var(--ds-radius-xs); background: var(--ds-background-surface-strong); }
+
+.rd-brand { display: inline-flex; align-items: center; gap: var(--ds-space-2); text-decoration: none; color: var(--ds-text-default); font-family: var(--font-mono); font-weight: 700; }
+.rd-brand small { font-weight: 400; color: var(--ds-text-muted); }
+.rd-shell { display: flex; flex-wrap: wrap; align-items: stretch; flex-grow: 1; }
+.rd-aside { flex: 0 0 18rem; min-width: 0; box-sizing: border-box; padding: var(--ds-space-6) var(--ds-space-4); border-right: 1px solid var(--ds-border-subtle); background: var(--ds-background-surface); display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.rd-main { flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: var(--ds-space-8) var(--ds-space-12) var(--ds-space-12); }
+.rd-page { max-width: 52rem; display: flex; flex-direction: column; gap: var(--ds-space-6); }
+.rd-head { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.rd-badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.rd-source { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font: var(--text-helper); font-family: var(--font-mono); }
+.rd-title { margin: 0; font-size: 2.75rem; overflow-wrap: anywhere; }
+.rd-lead { margin: 0; color: var(--ds-text-muted); }
+.rd-section-title { margin: var(--ds-space-2) 0 0; }
+.rd-note { margin: 0; color: var(--ds-text-muted); }
+.rd-text { margin: 0; }
+.rd-prose { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.rd-prose > * { margin: 0; }
+.rd-prose table { border-collapse: collapse; }
+.rd-prose th, .rd-prose td { padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-border-subtle); text-align: left; }
+.rd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--ds-space-4); }
+.rd-tags { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.rd-lang { margin-top: var(--ds-space-6); padding-left: var(--ds-space-3); }
+
+.rd-code { border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-lg); background: var(--ds-background-surface-variant); overflow: hidden; }
+.rd-code-bar { display: flex; align-items: center; justify-content: space-between; padding: var(--ds-space-1) var(--ds-space-2) var(--ds-space-1) var(--ds-space-4); border-bottom: 1px solid var(--ds-border-subtle); }
+.rd-code-bar span { font: var(--text-caption); font-family: var(--font-mono); color: var(--ds-text-muted); }
+.rgl-code { margin: 0; padding: var(--ds-space-4); overflow-x: auto; font-size: .875rem; line-height: 1.5rem; color: var(--ds-text-default); white-space: pre; }
+.k { color: var(--ds-text-link-visited); }
+.t { color: var(--ds-text-action-secondary); }
+.f { color: var(--ds-text-tone-accent); }
+.s { color: var(--ds-text-tone-warning); }
+.n { color: var(--ds-text-success); }
+.c { color: var(--ds-text-muted); font-style: italic; }
+
+.rd-dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--ds-space-2) var(--ds-space-6); font-size: .9375rem; }
+.rd-dl dt { font-family: var(--font-mono); font-size: .875rem; color: var(--ds-text-default); }
+.rd-dl dt.label { font: var(--text-label); color: var(--ds-text-default); }
+.rd-dl dd { margin: 0; color: var(--ds-text-muted); }
+.rd-dl dd > p { margin: 0; }
+
+.rd-member { border: 1px solid var(--ds-border-subtle); border-radius: var(--ds-radius-lg); background: var(--ds-background-surface); overflow: hidden; }
+.rd-member-sig { padding: var(--ds-space-3) var(--ds-space-4); background: var(--ds-background-surface-variant); border-bottom: 1px solid var(--ds-border-subtle); font-family: var(--font-mono); font-size: .875rem; overflow-x: auto; white-space: nowrap; }
+.rd-member-body { padding: var(--ds-space-4); display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.rd-member-body > p { margin: 0; }
+
+.rgl-tree a, .rgl-tree summary { min-height: 1.875rem !important; padding: .25rem .625rem !important; gap: .5rem !important; font-size: .875rem; }
+.rgl-tree a { font-family: var(--font-mono); font-size: .8125rem; }
+.rgl-tree a.rd-home span { font-family: var(--font-sans); }
+.kind { display: inline-grid; place-items: center; flex: 0 0 1.125rem; height: 1.125rem; border-radius: var(--ds-radius-xs); font: 700 .6875rem/1 var(--font-mono); background: var(--ds-background-surface-strong); }
+.kind.m { color: var(--ds-text-action-secondary); }
+.kind.g { color: var(--ds-text-tone-accent); }
+.kind.x { color: var(--ds-text-link-visited); }
+.kind.e { color: var(--ds-text-danger); }
+.rd-legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-3); padding: var(--ds-space-3); border-top: 1px solid var(--ds-border-subtle); font-size: .75rem; color: var(--ds-text-muted); }
+.rd-legend span { display: inline-flex; gap: 6px; align-items: center; }
+
+.toc { flex: 0 0 15rem; box-sizing: border-box; padding: var(--ds-space-8) var(--ds-space-4); }
+.toc p { margin: 0 0 var(--ds-space-2) var(--ds-space-3); text-transform: uppercase; color: var(--ds-text-muted); }
+.toc a { display: block; padding: .25rem .75rem; border-left: 2px solid var(--ds-border-subtle); color: var(--ds-text-muted); text-decoration: none; font-size: .875rem; }
+.toc a:hover { color: var(--ds-text-default); }
+.toc a.on { color: var(--ds-text-action-tertiary); border-left-color: var(--ds-background-action-primary); font-weight: 600; }
+.toc a.sub { padding-left: 1.5rem; font-family: var(--font-mono); font-size: .8125rem; }
+
+@media (prefers-reduced-motion: reduce) { .rgl * { animation: none !important; } }

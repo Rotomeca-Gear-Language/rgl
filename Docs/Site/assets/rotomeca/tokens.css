@@ -1,0 +1,321 @@
+/* Rotomeca Design System — generated from tokens.json */
+:root, [data-theme="light"] {
+  --marron-100: #6b4226; /* Marron — principal. Base de l'action primaire. */
+  --marron-100-hover: #8b5e3c; /* Châtaigne — survol du marron ; bordures fortes. */
+  --marron-100-active: #3e2723; /* Écorce — pression du marron ; surface forte en sombre. */
+  --cuivre-100: #b85c38; /* Cuivre — accent, texte d'action secondaire (4.54:1 sur blanc, 3.85:1 sur crème : réservé au blanc). */
+  --cuivre-100-hover: #6b4226; /* Survol du cuivre (= marron, valeur du code). */
+  --cuivre-100-active: #3e2723; /* Pression du cuivre (= écorce, valeur du code). */
+  --terracota-100: #c87552; /* Terracotta — accent doux ; action primaire du thème sombre. */
+  --terracota-100-hover: #d89477; /* Survol du terracotta ; texte d'action en sombre. */
+  --terracota-100-active: #a06851; /* Pression du terracotta. */
+  --ocre-100: #d6a23d; /* Ocre — accent chaud, mise en avant (texte encre brune dessus, jamais blanc : 2.31:1). */
+  --ocre-100-hover: #e0b563; /* Survol de l'ocre ; texte d'avertissement en sombre. */
+  --ocre-100-active: #b3852a; /* Pression de l'ocre. */
+  --bordeaux-100: #7a3545; /* Bordeaux — accent profond. */
+  --bordeaux-100-hover: #94485a; /* Survol du bordeaux. */
+  --bordeaux-100-active: #5c2633; /* Pression du bordeaux. */
+  --olive-100: #77794e; /* Olive — accent naturel, succès doux (4.54:1 sur blanc). */
+  --olive-100-hover: #a4a76b; /* Survol de l'olive. */
+  --olive-100-active: #4e5035; /* Pression de l'olive. */
+  --creme-100: #f5ebdd; /* Crème — surfaces, fond des champs. */
+  --lin-100: #e7d5be; /* Lin — surfaces secondaires, séparateurs (décoratif : 1.43:1 sur blanc). */
+  --ink-100: #2d211b; /* Encre brune — texte principal. */
+  --ink-100-hover: #5c4337; /* Encre adoucie — texte secondaire, indices. */
+  --ink-100-active: #1b1613; /* Encre profonde — fond de page du thème sombre. */
+  --white-100: #ffffff; /* Blanc — fond de page, texte sur action pleine. */
+  --white-100-hover: #c5c3c3; /* Gris froid du code (survol du blanc). Non utilisé par les tokens sémantiques : hors ambiance automnale. */
+  --white-100-active: #f5ebdd; /* = Crème (pression du blanc). */
+  --white-200: #e7d5be; /* = Lin. */
+  --white-200-hover: #ffd9a4; /* Survol du lin. */
+  --white-200-active: #c2ab8d; /* Lin foncé — texte secondaire du thème sombre. */
+  --warning-100: #e8a317; /* Avertissement (fond ; texte encre brune dessus, 7.2:1). */
+  --warning-100-hover: #f0b73e; /* Survol avertissement. */
+  --warning-100-active: #c98a0b; /* Pression avertissement. */
+  --danger-100: #b3261e; /* Danger (fond, texte blanc 6.54:1 ; texte sur blanc). */
+  --danger-100-hover: #c9372c; /* Survol danger. */
+  --danger-100-active: #8c1d18; /* Pression danger. */
+  --success-100: #2e7d32; /* Succès (fond, texte blanc 5.13:1 ; texte sur blanc). */
+  --success-100-hover: #276b2b; /* Survol succès. */
+  --success-100-active: #1b5e20; /* Pression succès. */
+  --ds-body-background-color: var(--white-100); /* Fond de la page. */
+  --ds-body-text-color: var(--ink-100); /* Texte courant sur ds-body-background-color (13.2:1 clair, 15.2:1 sombre). */
+  --ds-background-surface: var(--white-100); /* Surface par défaut (cartes, panneaux). */
+  --ds-background-surface-variant: var(--creme-100); /* Surface douce : fond des champs, survols légers. */
+  --ds-background-surface-strong: var(--lin-100); /* Surface marquée : sélection, piste de switch. */
+  --ds-background-overlay: var(--white-100); /* Menus et listes flottantes (liste du select). */
+  --ds-text-default: var(--ink-100); /* Texte principal sur toutes les surfaces ds-background-*. */
+  --ds-text-muted: var(--ink-100-hover); /* Texte secondaire, indices, légendes ; sur surface et surface-variant (≥ 7:1). */
+  --ds-border-subtle: var(--lin-100); /* Séparateurs décoratifs uniquement (ne porte pas de sens). */
+  --ds-border-strong: var(--marron-100-hover); /* Bordure des contrôles au repos (≥ 3:1 sur surface et surface-variant). */
+  --ds-focus-ring-color: var(--ink-100); /* Anneau de focus clavier : 3px plein, décalé de 2px (≥ 13:1 dans les deux thèmes). */
+  --ds-background-action-primary: var(--marron-100); /* Fond de l'action primaire. */
+  --ds-background-action-primary-hover: var(--marron-100-hover); /* Survol de l'action primaire. */
+  --ds-background-action-primary-active: var(--marron-100-active); /* Pression de l'action primaire. */
+  --ds-text-action-primary: var(--white-100); /* Texte sur ds-background-action-primary (8.6:1 clair, 5.2:1 sombre). */
+  --ds-background-action-secondary: var(--white-100); /* Fond de l'action secondaire. */
+  --ds-background-action-secondary-hover: var(--creme-100); /* Survol de l'action secondaire (crème — repli du code, le gris #c5c3c3 est écarté). */
+  --ds-background-action-secondary-active: var(--lin-100); /* Pression de l'action secondaire. */
+  --ds-text-action-secondary: var(--cuivre-100); /* Lien / texte d'action cuivre, sur fond blanc uniquement en clair (4.54:1). */
+  --ds-text-action-secondary-button: var(--marron-100); /* Texte et bordure du bouton secondaire (≥ 6:1 sur ses trois fonds). */
+  --ds-text-action-tertiary: var(--marron-100); /* Texte du bouton tertiaire et du bouton icône. */
+  --ds-background-action-tertiary-hover: var(--creme-100); /* Survol du bouton tertiaire. */
+  --ds-background-action-tertiary-active: var(--lin-100); /* Pression du bouton tertiaire. */
+  --ds-background-action-warning: var(--warning-100); /* Fond de l'action d'avertissement. */
+  --ds-background-action-warning-hover: var(--warning-100-hover); /* Survol avertissement. */
+  --ds-background-action-warning-active: var(--warning-100-active); /* Pression avertissement. */
+  --ds-text-action-warning: var(--ink-100); /* Texte sur fond d'avertissement (7.2:1). */
+  --ds-background-action-danger: var(--danger-100); /* Fond de l'action destructrice. */
+  --ds-background-action-danger-hover: var(--danger-100-hover); /* Survol danger. */
+  --ds-background-action-danger-active: var(--danger-100-active); /* Pression danger. */
+  --ds-text-action-danger: var(--white-100); /* Texte sur fond danger (6.5:1). */
+  --ds-background-action-success: var(--success-100); /* Fond de l'action de validation. */
+  --ds-background-action-success-hover: var(--success-100-hover); /* Survol succès. */
+  --ds-background-action-success-active: var(--success-100-active); /* Pression succès. */
+  --ds-text-action-success: var(--white-100); /* Texte sur fond succès (5.1:1). */
+  --ds-text-success: var(--success-100); /* Message de succès sur les surfaces (5.1:1 clair, 9.9:1 sombre). Toujours doublé d'une icône. */
+  --ds-text-warning: #8a5a00; /* Message d'avertissement sur les surfaces (5.9:1 clair, 9.4:1 sombre). */
+  --ds-text-danger: var(--danger-100); /* Message d'erreur sur les surfaces (6.5:1 clair, 10.5:1 sombre). */
+  --ds-date-color-invalid: var(--ds-text-danger); /* Date absente ou invalide (rds-date). */
+  --ds-input-background: var(--creme-100); /* Fond des champs. */
+  --ds-input-text: var(--ink-100); /* Texte saisi, sur ds-input-background. */
+  --ds-input-hint: var(--ink-100-hover); /* Libellé flottant, placeholder, indice (7.7:1 / 7.1:1). */
+  --ds-input-border: var(--marron-100-hover); /* Bordure 1px du champ au repos (≥ 3:1). */
+  --ds-input-ring-1: var(--marron-100); /* Anneau animé du focus — couleur 1, aussi libellé focalisé. */
+  --ds-input-ring-2: var(--cuivre-100); /* Anneau animé du focus — couleur 2. */
+  --ds-input-ring-3: var(--ocre-100); /* Anneau animé du focus — couleur 3. */
+  --ds-input-ring-4: var(--terracota-100); /* Anneau animé du focus — couleur 4. */
+  --ds-input-border-success: var(--success-100); /* Bordure et anneau d'un champ valide. */
+  --ds-input-border-error: var(--danger-100); /* Bordure et anneau d'un champ en erreur. */
+  --ds-control-border: var(--marron-100-hover); /* Contour d'un radio / switch non coché (≥ 3:1). */
+  --ds-control-checked: var(--marron-100); /* Radio coché, piste de switch active. */
+  --ds-control-checked-hover: var(--marron-100-hover); /* Survol d'un contrôle coché. */
+  --ds-control-state-layer: var(--marron-100); /* Halo de survol / pression (appliqué à 8–12 % d'opacité). */
+  --ds-switch-track: var(--creme-100); /* Piste du switch inactif. */
+  --ds-switch-thumb: var(--marron-100-hover); /* Pouce du switch inactif. */
+  --ds-switch-thumb-checked: var(--white-100); /* Pouce du switch actif, sur ds-control-checked. */
+  --ds-switch-icon-checked: var(--marron-100); /* Icône dans le pouce actif. */
+  --ds-background-option-hover: var(--creme-100); /* Option survolée ou active au clavier. */
+  --ds-background-option-selected: var(--lin-100); /* Option sélectionnée. */
+  --ds-background-placeholder: var(--lin-100); /* Squelette de chargement. */
+  --ds-background-placeholder-shine: var(--creme-100); /* Reflet animé du squelette. */
+  --ds-background-tone-neutral: var(--lin-100); /* Badge Neutre discret : fond. */
+  --ds-text-tone-neutral: var(--ink-100); /* Badge Neutre discret : texte sur ds-background-tone-neutral (≥ 4.5:1). */
+  --ds-background-tone-neutral-bold: var(--ink-100); /* Badge Neutre affirmé : fond. */
+  --ds-text-tone-neutral-bold: var(--creme-100); /* Badge Neutre affirmé : texte sur ds-background-tone-neutral-bold (≥ 4.5:1). */
+  --ds-background-tone-brand: var(--creme-100); /* Badge Marque discret : fond. */
+  --ds-text-tone-brand: var(--marron-100); /* Badge Marque discret : texte sur ds-background-tone-brand (≥ 4.5:1). */
+  --ds-background-tone-brand-bold: var(--marron-100); /* Badge Marque affirmé : fond. */
+  --ds-text-tone-brand-bold: var(--white-100); /* Badge Marque affirmé : texte sur ds-background-tone-brand-bold (≥ 4.5:1). */
+  --ds-background-tone-accent: #f6e7c4; /* Badge Ocre discret : fond. */
+  --ds-text-tone-accent: #7a5410; /* Badge Ocre discret : texte sur ds-background-tone-accent (≥ 4.5:1). */
+  --ds-background-tone-accent-bold: var(--ocre-100); /* Badge Ocre affirmé : fond. */
+  --ds-text-tone-accent-bold: var(--ink-100); /* Badge Ocre affirmé : texte sur ds-background-tone-accent-bold (≥ 4.5:1). */
+  --ds-background-tone-success: #e2eedf; /* Badge Succès discret : fond. */
+  --ds-text-tone-success: var(--success-100-active); /* Badge Succès discret : texte sur ds-background-tone-success (≥ 4.5:1). */
+  --ds-background-tone-success-bold: var(--success-100); /* Badge Succès affirmé : fond. */
+  --ds-text-tone-success-bold: var(--white-100); /* Badge Succès affirmé : texte sur ds-background-tone-success-bold (≥ 4.5:1). */
+  --ds-background-tone-warning: #fbeccc; /* Badge Avertissement discret : fond. */
+  --ds-text-tone-warning: #7a4e00; /* Badge Avertissement discret : texte sur ds-background-tone-warning (≥ 4.5:1). */
+  --ds-background-tone-warning-bold: var(--warning-100); /* Badge Avertissement affirmé : fond. */
+  --ds-text-tone-warning-bold: var(--ink-100); /* Badge Avertissement affirmé : texte sur ds-background-tone-warning-bold (≥ 4.5:1). */
+  --ds-background-tone-danger: #f7e1df; /* Badge Danger discret : fond. */
+  --ds-text-tone-danger: var(--danger-100-active); /* Badge Danger discret : texte sur ds-background-tone-danger (≥ 4.5:1). */
+  --ds-background-tone-danger-bold: var(--danger-100); /* Badge Danger affirmé : fond. */
+  --ds-text-tone-danger-bold: var(--white-100); /* Badge Danger affirmé : texte sur ds-background-tone-danger-bold (≥ 4.5:1). */
+  --ds-shadow-1: 0 1px 2px rgba(45, 33, 27, 0.12), 0 1px 3px 1px rgba(45, 33, 27, 0.08); /* Pouce du switch, éléments légèrement surélevés. */
+  --ds-shadow-2: 0 2px 6px 2px rgba(45, 33, 27, 0.1), 0 1px 2px rgba(45, 33, 27, 0.14); /* Cartes au survol. */
+  --ds-shadow-3: 0 8px 24px -4px rgba(45, 33, 27, 0.18), 0 2px 6px rgba(45, 33, 27, 0.1); /* Menus flottants (liste du select). */
+}
+[data-theme="dark"] {
+  --ds-body-background-color: var(--ink-100-active);
+  --ds-body-text-color: var(--creme-100);
+  --ds-background-surface: var(--ink-100-active);
+  --ds-background-surface-variant: var(--ink-100);
+  --ds-background-surface-strong: var(--marron-100-active);
+  --ds-background-overlay: var(--ink-100);
+  --ds-text-default: var(--creme-100);
+  --ds-text-muted: var(--white-200-active);
+  --ds-border-subtle: var(--marron-100-active);
+  --ds-border-strong: #9c7a5c;
+  --ds-focus-ring-color: var(--creme-100);
+  --ds-background-action-primary: var(--terracota-100);
+  --ds-background-action-primary-hover: var(--terracota-100-hover);
+  --ds-background-action-primary-active: var(--terracota-100-active);
+  --ds-text-action-primary: var(--ink-100-active);
+  --ds-background-action-secondary: var(--ink-100-active);
+  --ds-background-action-secondary-hover: var(--ink-100);
+  --ds-background-action-secondary-active: var(--marron-100-active);
+  --ds-text-action-secondary: var(--terracota-100-hover);
+  --ds-text-action-secondary-button: var(--terracota-100-hover);
+  --ds-text-action-tertiary: var(--terracota-100-hover);
+  --ds-background-action-tertiary-hover: var(--ink-100);
+  --ds-background-action-tertiary-active: var(--marron-100-active);
+  --ds-background-action-warning: var(--warning-100);
+  --ds-background-action-warning-hover: var(--warning-100-hover);
+  --ds-background-action-warning-active: var(--warning-100-active);
+  --ds-text-action-warning: var(--ink-100);
+  --ds-background-action-danger: var(--danger-100);
+  --ds-background-action-danger-hover: var(--danger-100-hover);
+  --ds-background-action-danger-active: var(--danger-100-active);
+  --ds-text-action-danger: var(--white-100);
+  --ds-background-action-success: var(--success-100);
+  --ds-background-action-success-hover: var(--success-100-hover);
+  --ds-background-action-success-active: var(--success-100-active);
+  --ds-text-action-success: var(--white-100);
+  --ds-text-success: #9ccc9f;
+  --ds-text-warning: var(--ocre-100-hover);
+  --ds-text-danger: #f2b8b5;
+  --ds-date-color-invalid: var(--ds-text-danger);
+  --ds-input-background: var(--ink-100);
+  --ds-input-text: var(--creme-100);
+  --ds-input-hint: var(--white-200-active);
+  --ds-input-border: #9c7a5c;
+  --ds-input-ring-1: var(--terracota-100-hover);
+  --ds-input-ring-2: var(--ocre-100);
+  --ds-input-ring-3: var(--cuivre-100);
+  --ds-input-ring-4: var(--terracota-100);
+  --ds-input-border-success: #9ccc9f;
+  --ds-input-border-error: #f2b8b5;
+  --ds-control-border: #9c7a5c;
+  --ds-control-checked: var(--terracota-100);
+  --ds-control-checked-hover: var(--terracota-100-hover);
+  --ds-control-state-layer: var(--terracota-100-hover);
+  --ds-switch-track: var(--ink-100);
+  --ds-switch-thumb: var(--white-200-active);
+  --ds-switch-thumb-checked: var(--ink-100-active);
+  --ds-switch-icon-checked: var(--terracota-100);
+  --ds-background-option-hover: var(--marron-100-active);
+  --ds-background-option-selected: #4e352b;
+  --ds-background-placeholder: var(--marron-100-active);
+  --ds-background-placeholder-shine: #4e352b;
+  --ds-background-tone-neutral: var(--marron-100-active);
+  --ds-text-tone-neutral: var(--creme-100);
+  --ds-background-tone-neutral-bold: var(--creme-100);
+  --ds-text-tone-neutral-bold: var(--ink-100-active);
+  --ds-background-tone-brand: #4a2f1f;
+  --ds-text-tone-brand: var(--terracota-100-hover);
+  --ds-background-tone-brand-bold: var(--terracota-100);
+  --ds-text-tone-brand-bold: var(--ink-100-active);
+  --ds-background-tone-accent: #4a3a14;
+  --ds-text-tone-accent: var(--ocre-100-hover);
+  --ds-background-tone-accent-bold: var(--ocre-100);
+  --ds-text-tone-accent-bold: var(--ink-100-active);
+  --ds-background-tone-success: #1e3a20;
+  --ds-text-tone-success: #a5d6a7;
+  --ds-background-tone-success-bold: #9ccc9f;
+  --ds-text-tone-success-bold: var(--ink-100-active);
+  --ds-background-tone-warning: #4a3608;
+  --ds-text-tone-warning: var(--warning-100-hover);
+  --ds-background-tone-warning-bold: var(--warning-100);
+  --ds-text-tone-warning-bold: var(--ink-100-active);
+  --ds-background-tone-danger: #4d1a17;
+  --ds-text-tone-danger: #f2b8b5;
+  --ds-background-tone-danger-bold: #f2b8b5;
+  --ds-text-tone-danger-bold: var(--ink-100-active);
+  --ds-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px 1px rgba(0, 0, 0, 0.3);
+  --ds-shadow-2: 0 2px 6px 2px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --ds-shadow-3: 0 8px 24px -4px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+:root {
+  --ds-space-1: 0.25rem; /* Espace minimal (padding interne des badges). */
+  --ds-space-1-5: 0.375rem; /* Écart icône ↔ message, marge au-dessus des indices. */
+  --ds-space-2: 0.5rem; /* Écart icône ↔ texte des boutons, entre bouton et champ. */
+  --ds-space-3: 0.75rem; /* Padding vertical des champs. */
+  --ds-space-4: 1rem; /* Padding horizontal des boutons et champs ; gouttière par défaut. */
+  --ds-space-6: 1.5rem; /* Séparation entre groupes de contrôles. */
+  --ds-space-8: 2rem; /* Séparation entre sections. */
+  --ds-space-12: 3rem; /* Grandes marges de page. */
+  --ds-radius-xs: 0.25rem; /* Petits éléments (pastilles, focus interne). */
+  --ds-button-radius: 5px; /* Boutons (valeur du code). */
+  --ds-input-radius: 0.625rem; /* Champs, select, bouton interne d'un champ. */
+  --ds-radius-lg: 1rem; /* Images (rds-picture), cartes, liste du select. */
+  --ds-radius-xl: 1.75rem; /* Grandes surfaces, dialogues. */
+  --ds-radius-full: 999px; /* Pilules : badges, switch, boutons « rounded ». */
+  --ds-duration-instant: 100ms; /* Changement de couleur au survol. */
+  --ds-duration-short: 150ms; /* Pression, apparition d'un message. */
+  --ds-duration-medium: 200ms; /* Libellé flottant, pouce du switch, coche du radio. */
+  --ds-duration-long: 300ms; /* Ouverture d'une liste, fondu d'une image. */
+  --ds-duration-loop: 1500ms; /* Boucles : reflet du squelette. */
+  --ds-ease-standard: cubic-bezier(0.2, 0, 0, 1); /* Par défaut : survol, focus, déplacements courts. */
+  --ds-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1); /* Entrées : apparition d'un menu, d'un message. */
+  --ds-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15); /* Sorties : fermeture d'un menu. */
+  --ds-opacity-disabled: 0.55; /* Contrôle désactivé ou en chargement. */
+  --ds-opacity-state-hover: 0.08; /* Halo de survol (ds-control-state-layer). */
+  --ds-opacity-state-pressed: 0.12; /* Halo de pression. */
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  --text-display: 600 3.5rem/1.05 var(--font-display); /* Titre de page vitrine, une fois par écran. */
+  --text-headline: 600 2rem/2.5rem var(--font-display); /* Titre de section. */
+  --text-title: 600 1.375rem/1.75rem var(--font-display); /* Titre de carte, de dialogue. */
+  --text-body-lg: 400 1.125rem/1.75rem var(--font-sans); /* Texte d'introduction. */
+  --text-body: 400 1rem/1.5rem var(--font-sans); /* Texte courant, valeur des champs. */
+  --text-label: 600 0.875rem/1.25rem var(--font-sans); /* Boutons, badges, libellés. */
+  --text-helper: 400 0.875rem/1.25rem var(--font-sans); /* Indices, messages de validation (rds-helper). */
+  --text-caption: 600 0.75rem/1rem var(--font-sans); /* Libellé flottant monté, compteurs. */
+  --text-code: 400 0.875rem/1.25rem var(--font-mono); /* Noms de tokens, extraits de code. */
+}
+.display {
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.headline {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body-lg {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.helper {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}

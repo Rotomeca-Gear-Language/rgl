@@ -70,6 +70,25 @@ gear doubler(int x): int => x * 2;
 |---|---|
 | `rgl doc check [fichier] [--strict]` | Vérifie les commentaires du projet (jamais ceux de la std) ; `--strict` : un avertissement fait échouer |
 | `rgl doc build [fichier]` | Écrit `out/docs/api.json` et `api.xml` (les fichiers du projet) |
+| `rgl doc [-d dossier] [--private] [--cpp]` | Écrit le site statique dans `out/docs` (voir ci-dessous) ; `--private` décrit aussi ce qui n'est pas visible des autres fichiers ; `--cpp` ajoute la documentation Doxygen du runtime C++ |
+
+### Le site de documentation
+
+`rgl doc` écrit `out/docs/` : `index.html` (le `README.md` du projet suivi d'une carte par module, avec la `description:` de son en-tête), une page par
+déclaration publique sous `api/<Module>/<Nom>.html`, `api.json`, `api.xml` et `_assets/` (le design system, embarqué dans le compilateur). Le dossier est
+réécrit entièrement à chaque passage. Les liens sont relatifs : le site s'ouvre depuis le disque (`file://`), rien n'est téléchargé à la génération
+(les polices viennent de la feuille du design system, avec une police système de repli hors ligne).
+
+- Chaque mold, enum, error, ingot, train, guard, gear, emit et constante a sa page ; les champs et les variantes sont dans le tableau de la page de leur
+  conteneur. Les gears de même nom d'un module partagent une page, une fiche et une ancre (`#nom-1`, `#nom-2`) par surcharge.
+- Un gear public qui renvoie un mold, une enum ou un ingot du même module apparaît aussi dans la section « Création » de la page de ce type.
+- Les membres d'un bloc `extend` sont sur la page du type étendu (section « Extensions ») ; si le type n'est pas dans le projet (`int`, `[T]`…), le bloc a
+  sa page `extend-<Type>.html`.
+- Le Markdown (Markdig) n'accepte aucun HTML brut : tout est échappé. Un nom écrit en code qui désigne un symbole documenté devient un lien. Le code RGL des
+  blocs ```` ```rgl ```` et des signatures est coloré à la génération par le lexer du compilateur.
+- Les noms qui commencent par `_` et ce qui n'est pas exporté ne sont pas décrits, sauf avec `--private`.
+- `--cpp` lance Doxygen (celui que `rgl setup` installe, ou `RGL_DOXYGEN`, ou celui du PATH) sur les en-têtes du runtime C++ et écrit `out/docs/cpp/` ; le menu du site mène à `cpp/index.html`
+  et chaque page de Doxygen a un lien de retour vers l'accueil. Sans Doxygen, la commande échoue avant d'écrire quoi que ce soit.
 
 Contrôles (`DOCxxx`, affichés par `rgl doc check` seulement) : DOC001 XML invalide, DOC002 paramètre inconnu, DOC003 paramètre
 non décrit (notice), DOC004 `cref` non résolu, DOC005 `<returns>` sans valeur, DOC006 balise inconnue, DOC007 `typeparam`

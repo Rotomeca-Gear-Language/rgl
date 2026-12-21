@@ -4,7 +4,7 @@ using Rgl.Diagnostics;
 namespace Rgl.Cli;
 
 /// <summary>
-/// <c>rgl setup [--force] [--add-to-path | --no-path]</c> : installe Zig (et OpenSSL sous Windows) dans <c>tools/</c> du cache de RGL (que <c>rgl cache clear</c> laisse en place),
+/// <c>rgl setup [--force] [--add-to-path | --no-path]</c> : installe Zig, Doxygen (Windows et Linux x86_64) et OpenSSL (Windows) dans <c>tools/</c> du cache de RGL (que <c>rgl cache clear</c> laisse en place),
 /// puis propose d'ajouter le dossier de cet exécutable au PATH de l'utilisateur pour taper <c>rgl</c> de partout.
 /// </summary>
 internal static class SetupCommand

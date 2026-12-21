@@ -54,11 +54,14 @@
     <EmbeddedResource Include="runtime/include/**" LogicalName="Rgl.Runtime/include/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="runtime/src/*.cpp" LogicalName="Rgl.Runtime/src/%(Filename)%(Extension)" />
     <EmbeddedResource Include="runtime/third_party/**" LogicalName="Rgl.Runtime/third_party/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Le site de `rgl doc` : design system Rotomeca, thème de code et script du site, copiés dans out/docs/_assets. -->
+    <EmbeddedResource Include="Docs/Site/assets/**" LogicalName="Rgl.DocSite/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Les versions de Zig et d'OpenSSL que `rgl setup` installe. -->
     <EmbeddedResource Include="tools/toolchain.json" LogicalName="Rgl.Toolchain.json" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.8.0" />
     <PackageReference Include="Rotomeca.Core" Version="1.0.2" />
     <PackageReference Include="Rotomeca.Rop" Version="1.0.0" />
     <PackageReference Include="Rotomeca.Utils" Version="1.1.1" />

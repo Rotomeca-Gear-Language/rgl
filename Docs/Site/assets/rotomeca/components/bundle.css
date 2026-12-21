@@ -1,0 +1,101 @@
+@import url('https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..700;1,400..700&family=Fraunces:opsz,wght@9..144,400..700&family=JetBrains+Mono:wght@400..700&display=swap');
+
+/*
+ * Rotomeca Design System — feuille globale (light DOM).
+ * Les composants rds-* portent leurs propres styles (Shadow DOM, feuilles construites partagées) :
+ * ce fichier ne pose que la base de page. Toutes les valeurs viennent des tokens --ds-*.
+ */
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+
+[data-theme='dark'],
+[data-theme='code-dark'] {
+  color-scheme: dark;
+}
+
+/*
+ * Ambiance « Bleu programmation » (data-theme="code" | "code-dark").
+ * Les couleurs viennent de tokens.json (thèmes code / code-dark) ; ici, ce que tokens.json ne
+ * peut pas porter par thème : formes, typo mono, rythme et intensité des effets (--ds-fx-*).
+ */
+[data-theme='code'],
+[data-theme='code-dark'] {
+  --ds-fx-glow: 1;
+  --ds-fx-sweep: 1;
+  --ds-fx-border: 1;
+  --ds-fx-cursor: 1;
+  --ds-fx-type: 1;
+  --ds-fx-pulse: 1;
+  --ds-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ds-duration-instant: 80ms;
+  --ds-duration-short: 120ms;
+  --ds-duration-medium: 180ms;
+  --ds-duration-long: 260ms;
+  --ds-radius-xs: 3px;
+  --ds-button-radius: 4px;
+  --ds-input-radius: 6px;
+  --ds-radius-lg: 10px;
+  --ds-radius-xl: 14px;
+  --font-display: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+}
+
+/* Fond d'éditeur : grille de points discrète. */
+[data-theme^='code'] body,
+[data-theme^='code'] .body {
+  background-image: radial-gradient(color-mix(in srgb, var(--ds-border-strong) 28%, transparent) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+
+[data-theme^='code'] ::selection {
+  color: var(--ds-text-action-primary);
+  background: var(--ds-background-action-primary);
+}
+
+/* Moins de mouvement : les effets animés s'éteignent, les lueurs statiques restent. */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme^='code'] {
+    --ds-fx-sweep: 0;
+    --ds-fx-border: 0;
+    --ds-fx-cursor: 0;
+    --ds-fx-type: 0;
+    --ds-fx-pulse: 0;
+    --ds-ease-pop: cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+body,
+.body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--ds-body-text-color);
+  background-color: var(--ds-body-background-color);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Composants en light DOM : pas de boîte pour le fragment avant même la définition JS. */
+rds-fragment {
+  display: contents;
+}
+
+rds-flexbox {
+  display: flex;
+}
+
+/* Évite le saut de mise en page avant l'enregistrement des composants. */
+rds-button:not(:defined),
+rds-icon-button:not(:defined),
+rds-primary-button:not(:defined),
+rds-secondary-button:not(:defined),
+rds-tertiary-button:not(:defined),
+rds-danger-button:not(:defined),
+rds-badge:not(:defined),
+rds-radio:not(:defined),
+rds-switch:not(:defined) {
+  visibility: hidden;
+}

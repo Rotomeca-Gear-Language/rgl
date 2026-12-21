@@ -530,14 +530,14 @@ public class DocumentationTests
     }
 
     [Fact]
-    public void Doc_demande_une_action()
+    public void Doc_build_demande_un_fichier_ou_un_dossier()
     {
         using var directory = new TempDirectory();
 
-        var (exitCode, _, error) = Run(directory.Path, "doc");
+        var (exitCode, _, error) = Run(directory.Path, "doc", "build");
 
         Assert.Equal(CliRunner.UsageError, exitCode);
-        Assert.Contains("build", error);
+        Assert.Contains("rgl doc build", error);
     }
 
     #endregion
