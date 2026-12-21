@@ -90,8 +90,18 @@ internal sealed class ToolInstaller(string toolsDirectory, TextWriter output)
         if (config.OpenSsl is { } openSsl && OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.X64)
             await _InstallOpenSslAsync(http, openSsl, force);
 
+        // Doxygen ne sert qu'à « rgl doc --cpp » : son absence ne doit pas faire échouer l'installation de ce qui permet de compiler.
         if (config.Doxygen is { } doxygen)
-            await _InstallDoxygenAsync(http, doxygen, force);
+        {
+            try
+            {
+                await _InstallDoxygenAsync(http, doxygen, force);
+            }
+            catch (Exception e) when (e is SetupException or HttpRequestException or IOException or UnauthorizedAccessException)
+            {
+                output.WriteLine($"Avertissement : Doxygen n'a pas pu être installé ({e.Message}). « rgl doc --cpp » ne marchera pas tant que « rgl setup » n'aura pas réussi à l'installer.");
+            }
+        }
     }
 
     private async Task<bool> _IsZigInstalledAsync(string version)

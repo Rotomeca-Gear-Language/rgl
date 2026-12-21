@@ -1,18 +1,26 @@
 ; Installateur « en ligne » de rgl pour Windows (Inno Setup 6).
 ;
-; Il copie rgl.exe (un seul fichier, .NET inclus), l'ajoute au PATH de l'utilisateur, puis lance « rgl setup --no-path »
-; qui télécharge Zig et OpenSSL (SHA-256 vérifié) dans %LOCALAPPDATA%\rgl\tools : une connexion Internet est donc
-; nécessaire à l'installation, pas à l'utilisation.
+; Il copie rgl.exe (un seul fichier, .NET inclus), l'ajoute au PATH de l'utilisateur (en proposant de retirer un autre
+; « rgl » déjà dans le PATH), puis lance « rgl setup --no-path » qui télécharge les dépendances — Zig, OpenSSL et Doxygen,
+; SHA-256 vérifié — dans %LOCALAPPDATA%\rgl\tools : une connexion Internet est donc nécessaire à l'installation, pas à
+; l'utilisation. Il peut aussi installer l'extension Visual Studio Code et propose d'ouvrir la documentation à la fin.
 ;
 ; Construction (depuis la racine du dépôt) :
 ;     cd tools
 ;     dotnet run publish.cs                  -> ..\dist\rgl.exe
 ;     cd ..
 ;     ISCC.exe installer\rgl.iss             -> installer\Output\rgl-setup-<version>.exe
-; La version se règle avec :  ISCC.exe /DAppVersion=1.0.0 installer\rgl.iss
+; Réglages (ISCC.exe /DNom=valeur …) :
+;     AppVersion  la version annoncée, la même que « rgl --version » (A.a-beta.1) : la release la passe toujours
+;     SourceExe   l'exécutable à copier (..\dist\rgl.exe par défaut)
+;     VsixFile    le .vsix de l'extension (editors\vscode) : sans lui, l'installateur ne propose pas l'extension
+;     DocUrl      la page de documentation que la page de fin propose d'ouvrir
 
 #ifndef AppVersion
-  #define AppVersion "0.0.2"
+  #define AppVersion "A.a-beta.1"
+#endif
+#ifndef DocUrl
+  #define DocUrl "https://rotomeca-gear-language.github.io/rgl/accueil.html"
 #endif
 #ifndef SourceExe
   #define SourceExe "..\dist\rgl.exe"
@@ -49,12 +57,20 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "addtopath"; Description: "Ajouter RGL au &PATH (pour taper « rgl » depuis n'importe quel dossier)"
-Name: "downloadtools"; Description: "Télécharger &Zig et OpenSSL maintenant (nécessaire pour compiler ; connexion Internet requise)"
+Name: "downloadtools"; Description: "Installer les &dépendances (Zig, OpenSSL, Doxygen) maintenant (nécessaire pour compiler ; connexion Internet requise)"
+#ifdef VsixFile
+Name: "vscode"; Description: "Installer l'extension &Visual Studio Code de RGL"; Check: VsCodeFound
+#endif
 Name: "associate"; Description: "Associer les fichiers &.rgl et .forge à RGL"; Flags: unchecked
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+; L'icône des fichiers .rgl et .forge (celle de rgl.exe est celle du programme lui-même).
+Source: "..\assets\rgl-item.ico"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef VsixFile
+Source: "{#VsixFile}"; DestDir: "{app}"; DestName: "rgl.vsix"; Flags: ignoreversion
+#endif
 
 [Registry]
 ; Ajout au PATH : le dossier de rgl.exe est ajouté à la fin du PATH de l'utilisateur (ou de la machine en installation pour tous), une seule fois.
@@ -67,17 +83,135 @@ Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environmen
 Root: HKA; Subkey: "Software\Classes\.rgl"; ValueType: string; ValueName: ""; ValueData: "RGL.Source"; Flags: uninsdeletevalue; Tasks: associate
 Root: HKA; Subkey: "Software\Classes\.forge"; ValueType: string; ValueName: ""; ValueData: "RGL.Forge"; Flags: uninsdeletevalue; Tasks: associate
 Root: HKA; Subkey: "Software\Classes\RGL.Source"; ValueType: string; ValueName: ""; ValueData: "Fichier source RGL"; Flags: uninsdeletekey; Tasks: associate
-Root: HKA; Subkey: "Software\Classes\RGL.Source\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\rgl.exe,0"; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\RGL.Source\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\rgl-item.ico"; Tasks: associate
 Root: HKA; Subkey: "Software\Classes\RGL.Forge"; ValueType: string; ValueName: ""; ValueData: "Fichier forge RGL"; Flags: uninsdeletekey; Tasks: associate
-Root: HKA; Subkey: "Software\Classes\RGL.Forge\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\rgl.exe,0"; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\RGL.Forge\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\rgl-item.ico"; Tasks: associate
+
+[Run]
+Filename: "{#DocUrl}"; Description: "Ouvrir la documentation de RGL dans le navigateur"; Flags: postinstall shellexec skipifsilent
 
 [Code]
 const
-  ToolsHint = 'Zig et OpenSSL n''ont pas pu être installés (pas de connexion Internet ?).' + #13#10 +
+  UserEnvironment = 'Environment';
+  MachineEnvironment = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+  ToolsHint = 'Les dépendances (Zig, OpenSSL, Doxygen) n''ont pas pu être installées (pas de connexion Internet ?).' + #13#10 +
               'RGL est installé : relancez plus tard « rgl setup » dans un terminal pour les récupérer.';
+  DoxygenHint = 'Zig est installé, mais pas Doxygen : « rgl doc --cpp » ne marchera pas tant que vous n''aurez pas relancé « rgl setup ».';
+  VsCodeHint = 'L''extension Visual Studio Code n''a pas pu être installée. Installez le fichier rgl.vsix du dossier de RGL depuis Visual Studio Code.';
+  NewTerminalHint = 'Ouvrez un nouveau terminal pour que « rgl » soit reconnu : ceux qui sont déjà ouverts gardent l''ancien PATH.';
 
 var
   ToolsFailed: Boolean;
+  DoxygenMissing: Boolean;
+  VsCodeFailed: Boolean;
+
+// Développe les %VARIABLES% d'une entrée du PATH.
+function ExpandEnvironment(const S: string): string;
+var
+  Rest: string;
+  P, Q: Integer;
+begin
+  Result := '';
+  Rest := S;
+  while True do
+  begin
+    P := Pos('%', Rest);
+    if P = 0 then Break;
+    Result := Result + Copy(Rest, 1, P - 1);
+    Rest := Copy(Rest, P + 1, Length(Rest));
+    Q := Pos('%', Rest);
+    if Q = 0 then
+    begin
+      Result := Result + '%';
+      Break;
+    end;
+    Result := Result + GetEnv(Copy(Rest, 1, Q - 1));
+    Rest := Copy(Rest, Q + 1, Length(Rest));
+  end;
+  Result := Result + Rest;
+end;
+
+// Vrai si deux entrées du PATH désignent le même dossier (sans casse, avec ou sans « \ » final, variables développées).
+function SameDirectory(const A, B: string): Boolean;
+begin
+  Result := CompareText(RemoveBackslashUnlessRoot(ExpandEnvironment(A)), RemoveBackslashUnlessRoot(ExpandEnvironment(B))) = 0;
+end;
+
+// Sépare les entrées d'un PATH : celles qui contiennent un rgl.exe autre que celui de cette installation vont dans Foreign
+// (une par ligne) ; le résultat est le PATH sans elles.
+function SplitPath(const Paths: string; var Foreign: string): string;
+var
+  Rest, Entry: string;
+  P: Integer;
+begin
+  Result := '';
+  Rest := Paths;
+  while Rest <> '' do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then
+    begin
+      Entry := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Entry := Copy(Rest, 1, P - 1);
+      Rest := Copy(Rest, P + 1, Length(Rest));
+    end;
+    Entry := Trim(Entry);
+    if Entry = '' then Continue;
+    if (not SameDirectory(Entry, ExpandConstant('{app}'))) and
+       FileExists(AddBackslash(ExpandEnvironment(Entry)) + 'rgl.exe') then
+      Foreign := Foreign + Entry + #13#10
+    else
+    begin
+      if Result <> '' then Result := Result + ';';
+      Result := Result + Entry;
+    end;
+  end;
+end;
+
+// Avant la copie : si un autre « rgl » est dans le PATH, il serait trouvé avant celui-ci (le PATH de la machine passe avant celui
+// de l'utilisateur, et ce dossier-ci est ajouté à la fin) : on propose de le retirer du PATH. Aucun fichier n'est supprimé.
+// Une installation silencieuse ne retire rien.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  UserPaths, MachinePaths, UserKept, MachineKept, UserForeign, MachineForeign: string;
+begin
+  Result := '';
+  if not WizardIsTaskSelected('addtopath') then Exit;
+  if RegQueryStringValue(HKCU, UserEnvironment, 'Path', UserPaths) then
+    UserKept := SplitPath(UserPaths, UserForeign);
+  if RegQueryStringValue(HKLM, MachineEnvironment, 'Path', MachinePaths) then
+    MachineKept := SplitPath(MachinePaths, MachineForeign);
+  if (UserForeign = '') and (MachineForeign = '') then Exit;
+
+  if SuppressibleMsgBox('Un autre « rgl » est déjà dans le PATH :' + #13#10#13#10 + UserForeign + MachineForeign + #13#10 +
+       'Il serait utilisé à la place de celui que vous installez. Le retirer du PATH ?' + #13#10 +
+       '(Ses fichiers ne sont pas supprimés.)', mbConfirmation, MB_YESNO, IDNO) <> IDYES then Exit;
+
+  if UserForeign <> '' then
+    RegWriteExpandStringValue(HKCU, UserEnvironment, 'Path', UserKept);
+  if MachineForeign <> '' then
+  begin
+    if IsAdminInstallMode then
+      RegWriteExpandStringValue(HKLM, MachineEnvironment, 'Path', MachineKept)
+    else
+      MsgBox('Une entrée est dans le PATH de la machine : seul un administrateur peut l''en retirer.' + #13#10 +
+             'Relancez l''installation en administrateur, ou retirez-la à la main.', mbInformation, MB_OK);
+  end;
+end;
+
+#ifdef VsixFile
+// Vrai si la commande « code » de Visual Studio Code est utilisable.
+function VsCodeFound: Boolean;
+var
+  ResultCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{cmd}'), '/C code --version', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+#endif
 
 // Vrai si le dossier d'installation n'est pas déjà dans le PATH concerné (comparaison sans casse, avec ou sans « \ » final).
 function NeedsPath(Machine: Boolean): Boolean;
@@ -100,24 +234,50 @@ begin
             (Pos(';' + Uppercase(Wanted) + '\;', Paths) = 0);
 end;
 
-// Télécharge Zig / OpenSSL par « rgl setup » (sans toucher au PATH : l'installateur s'en est déjà chargé).
+// Installe les dépendances par « rgl setup » (sans toucher au PATH : l'installateur s'en est déjà chargé), puis l'extension.
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('downloadtools') then
   begin
-    WizardForm.StatusLabel.Caption := 'Téléchargement de Zig et d''OpenSSL...';
+    WizardForm.StatusLabel.Caption := 'Installation des dépendances (Zig, OpenSSL, Doxygen)...';
     if not Exec(ExpandConstant('{app}\rgl.exe'), 'setup --no-path', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode)
        or (ResultCode <> 0) then
-      ToolsFailed := True;
+      ToolsFailed := True
+    else if not FileExists(ExpandConstant('{localappdata}\rgl\tools\doxygen\doxygen.exe')) then
+      DoxygenMissing := True;
   end;
+#ifdef VsixFile
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('vscode') then
+  begin
+    WizardForm.StatusLabel.Caption := 'Installation de l''extension Visual Studio Code...';
+    if not Exec(ExpandConstant('{cmd}'), ExpandConstant('/C code --install-extension "{app}\rgl.vsix" --force'), '', SW_HIDE, ewWaitUntilTerminated, ResultCode)
+       or (ResultCode <> 0) then
+      VsCodeFailed := True;
+  end;
+#endif
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
+var
+  Notice: string;
 begin
-  if (CurPageID = wpFinished) and ToolsFailed then
-    MsgBox(ToolsHint, mbInformation, MB_OK);
+  if CurPageID <> wpFinished then Exit;
+  if WizardIsTaskSelected('addtopath') then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + NewTerminalHint;
+  Notice := '';
+  if ToolsFailed then
+    Notice := ToolsHint
+  else if DoxygenMissing then
+    Notice := DoxygenHint;
+  if VsCodeFailed then
+  begin
+    if Notice <> '' then Notice := Notice + #13#10#13#10;
+    Notice := Notice + VsCodeHint;
+  end;
+  if Notice <> '' then
+    MsgBox(Notice, mbInformation, MB_OK);
 end;
 
 // Retire le dossier d'installation du PATH (utilisateur, puis machine).
