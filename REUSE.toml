@@ -1,0 +1,32 @@
+version = 1
+SPDX-PackageName = "rgl"
+SPDX-PackageSupplier = "Rotomeca"
+SPDX-PackageDownloadLocation = "https://github.com/Rotomeca-Gear-Language/rgl"
+
+# Le compilateur, ses outils, l'extension et la documentation : EUPL 1.2.
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2024-2026 Rotomeca"
+SPDX-License-Identifier = "EUPL-1.2"
+
+# Le runtime C++ et la bibliothèque standard : ce qui finit dans les programmes produits.
+[[annotations]]
+path = ["runtime/include/**", "runtime/src/**", "runtime/browser/**", "runtime/tests/**", "runtime/unicode/**", "std/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2024-2026 Rotomeca"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
+# CTRE garde sa propre licence (voir runtime/third_party/ctre/LICENSE).
+[[annotations]]
+path = "runtime/third_party/ctre/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Hana Dusíková et contributeurs de CTRE"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
+# Les textes de licences sont des copies de textes d'autrui : ils gardent leurs propres termes.
+[[annotations]]
+path = "licenses/**"
+precedence = "override"
+SPDX-FileCopyrightText = "Voir chaque fichier"
+SPDX-License-Identifier = "LicenseRef-license-texts"

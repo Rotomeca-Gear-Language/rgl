@@ -6,6 +6,19 @@ séparé n'est nécessaire.
 
 ## 1.1 Installer
 
+Une release de RGL propose, selon le système :
+
+| Système | Fichier |
+|---|---|
+| Windows (x64 ou ARM) | `rgl-setup-<version>.exe` (`-arm64` pour ARM) : copie `rgl`, l'ajoute au PATH, installe les dépendances (Zig, OpenSSL, Doxygen) et, si Visual Studio Code est là, l'extension |
+| Linux (x64 ou ARM64) | `rgl-<version>-linux-<x64\|arm64>.deb` (Debian, Ubuntu) ou `.rpm` (Fedora, RHEL, openSUSE) ; puis `rgl setup` pour installer Zig dans votre dossier |
+| Tout système | `rgl-<version>-<plateforme>.zip` : `rgl` seul, à décompresser où vous voulez ; puis `rgl setup` |
+
+Les licences (le compilateur en EUPL, le runtime et la std en Apache-2.0 avec l'exception LLVM, ce que vous produisez à vous) sont dans
+`LICENSING.md` et dans le dossier `licenses/` livré avec chaque installation.
+
+Pour compiler le compilateur vous-même :
+
 | Élément | Rôle | Comment l'obtenir |
 |---|---|---|
 | SDK .NET 10 | Exécute le compilateur | Installateur Microsoft ou gestionnaire de paquets |

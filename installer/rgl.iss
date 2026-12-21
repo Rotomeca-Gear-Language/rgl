@@ -11,6 +11,7 @@
 ;     cd ..
 ;     ISCC.exe installer\rgl.iss             -> installer\Output\rgl-setup-<version>.exe
 ; Réglages (ISCC.exe /DNom=valeur …) :
+;     Architecture  x64os (défaut) ou arm64 ; OutputSuffix : ajouté au nom de l'installateur (-arm64)
 ;     AppVersion  la version annoncée, la même que « rgl --version » (A.a-beta.1) : la release la passe toujours
 ;     SourceExe   l'exécutable à copier (..\dist\rgl.exe par défaut)
 ;     VsixFile    le .vsix de l'extension (editors\vscode) : sans lui, l'installateur ne propose pas l'extension
@@ -18,6 +19,13 @@
 
 #ifndef AppVersion
   #define AppVersion "A.a-beta.1"
+#endif
+#ifndef Architecture
+  ; x64os : seulement Windows x64 ; « arm64 » pour l'installateur de Windows sur ARM (ISCC /DArchitecture=arm64 /DOutputSuffix=-arm64).
+  #define Architecture "x64os"
+#endif
+#ifndef OutputSuffix
+  #define OutputSuffix ""
 #endif
 #ifndef DocUrl
   #define DocUrl "https://rotomeca-gear-language.github.io/rgl/accueil.html"
@@ -40,15 +48,17 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=Output
-OutputBaseFilename=rgl-setup-{#AppVersion}
+OutputBaseFilename=rgl-setup-{#AppVersion}{#OutputSuffix}
 SetupIconFile=..\assets\rgl.ico
 UninstallDisplayIcon={app}\rgl.exe
+; Une page qui résume la répartition des licences, puis le texte de l'EUPL (le compilateur).
+InfoBeforeFile=licences.txt
 LicenseFile=..\LICENSE
 Compression=lzma2/ultra
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Architecture}
+ArchitecturesInstallIn64BitMode={#Architecture}
 ChangesEnvironment=yes
 CloseApplications=yes
 
@@ -66,6 +76,10 @@ Name: "associate"; Description: "Associer les fichiers &.rgl et .forge à RGL"; 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSING.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+; Les textes complets des licences (le release y ajoute ThirdPartyNotices.txt de .NET).
+Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
 ; L'icône des fichiers .rgl et .forge (celle de rgl.exe est celle du programme lui-même).
 Source: "..\assets\rgl-item.ico"; DestDir: "{app}"; Flags: ignoreversion
 #ifdef VsixFile
@@ -245,8 +259,12 @@ begin
     if not Exec(ExpandConstant('{app}\rgl.exe'), 'setup --no-path', '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode)
        or (ResultCode <> 0) then
       ToolsFailed := True
+#if Architecture != "arm64"
+    // Doxygen n'existe que pour x64 : sur ARM, son absence est normale.
     else if not FileExists(ExpandConstant('{localappdata}\rgl\tools\doxygen\doxygen.exe')) then
-      DoxygenMissing := True;
+      DoxygenMissing := True
+#endif
+    ;
   end;
 #ifdef VsixFile
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('vscode') then

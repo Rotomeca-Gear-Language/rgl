@@ -1,5 +1,13 @@
 # RGL — le compilateur
 
+[![CI](https://github.com/Rotomeca-Gear-Language/rgl/actions/workflows/ci.yml/badge.svg)](https://github.com/Rotomeca-Gear-Language/rgl/actions/workflows/ci.yml)
+[![Dernière version](https://img.shields.io/github/v/release/Rotomeca-Gear-Language/rgl?include_prereleases&label=version)](https://github.com/Rotomeca-Gear-Language/rgl/releases)
+[![Licence du compilateur : EUPL 1.2](https://img.shields.io/badge/compilateur-EUPL%201.2-blue)](LICENSE)
+[![Licence du runtime et de la std : Apache 2.0 avec exception LLVM](https://img.shields.io/badge/runtime%20%2B%20std-Apache%202.0%20%2B%20LLVM-blue)](LICENSING.md)
+[![Documentation](https://img.shields.io/badge/documentation-en%20ligne-informational)](https://rotomeca-gear-language.github.io/rgl/accueil.html)
+![Plateformes : Windows et Linux](https://img.shields.io/badge/plateformes-Windows%20%7C%20Linux-lightgrey)
+![Architectures : x64 et ARM64](https://img.shields.io/badge/architectures-x64%20%7C%20ARM64-lightgrey)
+
 **RGL** (*Rotomeca Gear Language*) est un langage compilé dont le compilateur, `rgl`, est écrit en C# (.NET 10).
 Un programme RGL est **transpilé en C++**, puis compilé par Clang, fourni par la chaîne **Zig** que `rgl setup` installe
 pour vous : il n'y a rien d'autre à installer, ni compilateur C++, ni SDK.
@@ -182,9 +190,14 @@ l'utilisateur : c'est un bug du transpileur (`build.log` du cache), sauf pour la
 
 ## Licence
 
-RGL est distribué sous la **[Licence publique de l'Union européenne (EUPL) v. 1.2](LICENSE)**, une licence à
-*copyleft* : vous pouvez utiliser, étudier, modifier et redistribuer le logiciel ; les versions modifiées que vous
-distribuez ou fournissez en service réseau doivent rester sous EUPL (ou sous l'une de ses licences compatibles listées
-en annexe, dont GPL v2/v3, AGPL v3, LGPL, MPL v2, CeCILL). Le texte fait foi dans le fichier [LICENSE](LICENSE).
+Trois licences, détaillées dans [LICENSING.md](LICENSING.md) :
 
-Le runtime embarque [CTRE](runtime/third_party/ctre) (Compile-Time Regular Expressions, licence Apache 2.0) ; le compilateur utilise les bibliothèques NuGet `Rotomeca.Core`, `Rotomeca.Rop` et `Rotomeca.Utils`.
+- le **compilateur** (sources, construction, outils, extension, documentation) est sous **[EUPL v. 1.2](LICENSE)**, une licence à
+  *copyleft* : les versions modifiées que vous distribuez ou fournissez en service réseau doivent rester sous EUPL (ou sous l'une de ses
+  licences compatibles : GPL, AGPL, LGPL, MPL, CeCILL…) ;
+- le **runtime C++ et la bibliothèque standard** (`runtime/`, `std/`) sont sous **Apache-2.0 avec les exceptions LLVM**, comme CTRE :
+  ils finissent dans chaque programme produit ;
+- **le code RGL que vous écrivez et les programmes que `rgl` produit sont à vous**, sous la licence de votre choix, y compris
+  propriétaire, à condition de respecter les licences des sources que vous utilisez.
+
+Les composants tiers (CTRE, tables Unicode, .NET, Markdig…) sont listés dans [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

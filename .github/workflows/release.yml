@@ -59,16 +59,46 @@ jobs:
           echo "CI de $GITHUB_SHA : ${conclusion:-aucune}"
           test "$conclusion" = "success" || { echo "::error::la CI de ce commit n'est pas verte (${conclusion:-aucun passage terminé}) : pas de release"; exit 1; }
 
+  # L'extension Visual Studio Code, la même pour toutes les plateformes. Un échec ne bloque pas la release :
+  # l'installateur n'a alors simplement pas la tâche « extension ».
+  extension:
+    name: extension Visual Studio Code
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Construire l'extension
+        continue-on-error: true
+        working-directory: editors/vscode
+        run: |
+          npm ci --omit=dev
+          npx --yes @vscode/vsce package --skip-license --out "$RUNNER_TEMP/rgl.vsix"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: ${{ runner.temp }}/rgl.vsix
+          if-no-files-found: warn
+
   build:
     name: exécutable ${{ matrix.platform }}
-    needs: prepare
+    needs: [prepare, extension]
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: true
+      # Chaque plateforme va jusqu'au bout pour qu'on voie tout ce qui casse ; la release, elle, exige qu'elles réussissent toutes.
+      fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, platform: win-x64, rid: win-x64, exe: rgl.exe }
-          - { os: ubuntu-latest, platform: linux-x64, rid: linux-x64, exe: rgl }
+          - { os: windows-latest, platform: win-x64, rid: win-x64, exe: rgl.exe, installer: x64os, suffix: "" }
+          - { os: ubuntu-latest, platform: linux-x64, rid: linux-x64, exe: rgl, deb: amd64, rpm: x86_64 }
+          # Les ARM sont construits et essayés sur de vrais runners ARM : l'essai de bout en bout ci-dessous est ce qui les valide.
+          - { os: windows-11-arm, platform: win-arm64, rid: win-arm64, exe: rgl.exe, installer: arm64, suffix: -arm64 }
+          - { os: ubuntu-24.04-arm, platform: linux-arm64, rid: linux-arm64, exe: rgl, deb: arm64, rpm: aarch64 }
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
@@ -100,12 +130,24 @@ jobs:
           rgl init
           rgl exec -d .
 
+      # Le runtime .NET est dans l'exécutable : ses notices (celles de la version qui a servi à publier) accompagnent les licences.
+      - name: Notices de .NET
+        shell: bash
+        run: |
+          root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+          if [ -f "$root/ThirdPartyNotices.txt" ]; then
+            cp "$root/ThirdPartyNotices.txt" licenses/dotnet-ThirdPartyNotices.txt
+          else
+            echo "::warning::ThirdPartyNotices.txt de .NET introuvable dans $root"
+          fi
+
       - name: Archive ${{ matrix.platform }}
         shell: bash
         run: |
           name="rgl-$VERSION-${{ matrix.platform }}"
           mkdir -p "stage" release
-          cp "dist/${{ matrix.exe }}" LICENSE stage/
+          cp "dist/${{ matrix.exe }}" LICENSE LICENSING.md THIRD-PARTY-NOTICES.md stage/
+          cp -r licenses stage/licenses
           if [ "$RUNNER_OS" = "Windows" ]; then
             (cd stage && 7z a -tzip -mx=9 "../release/$name.zip" . > /dev/null)
           else
@@ -113,46 +155,84 @@ jobs:
           fi
           ls -l release
 
+      # Paquets Linux. Les versions de .deb et de .rpm doivent commencer par un chiffre : A -> 1, a -> 1 (comme VersionPrefix
+      # de rgl.csproj), et « -beta.N » devient « ~beta.N » (qui se range avant la version finale). Les noms des fichiers gardent
+      # la version écrite en lettres.
+      - name: Paquets .deb et .rpm
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ruby rpm
+          sudo gem install fpm --no-document
+          package_version="$(python3 - "$VERSION" <<'PY'
+          import re, sys
+          def number(letters):
+              n = 0
+              for c in letters.lower():
+                  n = n * 26 + ord(c) - 96
+              return n
+          m = re.fullmatch(r'([A-Z]+)\.([a-z]+)(?:-beta\.(\d+)|\.(\d+))?', sys.argv[1])
+          if not m: sys.exit("version inattendue : " + sys.argv[1])
+          major, minor, beta, patch = m.groups()
+          print(f"{number(major)}.{number(minor)}." + (f"0~beta.{beta}" if beta else patch or "0"))
+          PY
+          )"
+          echo "version des paquets : $package_version"
+          printf '#!/bin/sh\necho "RGL est installé. Lancez « rgl setup » pour installer Zig (le compilateur C++), OpenSSL et Doxygen pour votre utilisateur."\n' > after-install.sh
+          docs=/usr/share/doc/rgl
+          common=(-s dir -n rgl -v "$package_version" --url https://github.com/Rotomeca-Gear-Language/rgl
+                  --description "Compilateur du langage RGL (transpile en C++, compilé par Zig)" --category devel --after-install after-install.sh
+                  "dist/rgl=/usr/bin/rgl" "LICENSE=$docs/LICENSE" "LICENSING.md=$docs/LICENSING.md" "THIRD-PARTY-NOTICES.md=$docs/THIRD-PARTY-NOTICES.md" "licenses=$docs/licenses")
+          fpm "${common[@]}" -a "${{ matrix.deb }}" -t deb -p "release/rgl-$VERSION-${{ matrix.platform }}.deb" \
+              --license "EUPL-1.2 AND Apache-2.0 WITH LLVM-exception" \
+              --depends libc6 --depends libstdc++6 --depends zlib1g \
+              --depends "libicu-dev | libicu70 | libicu72 | libicu74 | libicu76"
+          rpm_arch="${{ matrix.rpm }}"
+          fpm "${common[@]}" -a "$rpm_arch" -t rpm -p "release/rgl-$VERSION-${{ matrix.platform }}.rpm" \
+              --license "EUPL-1.2 AND Apache-2.0 WITH LLVM-exception" \
+              --depends glibc --depends libstdc++ --depends zlib --depends libicu
+          ls -l release
+
+      # Le .deb s'installe et lance « rgl » ; le .rpm se lit (la machine n'est pas une Fedora).
+      - name: Essai des paquets
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./release/rgl-$VERSION-${{ matrix.platform }}.deb
+          test "$(/usr/bin/rgl --version)" = "rgl $VERSION"
+          dpkg -L rgl | grep -q /usr/share/doc/rgl/LICENSE
+          rpm -qpl release/rgl-$VERSION-${{ matrix.platform }}.rpm | grep -q /usr/bin/rgl
+          rpm -qpi release/rgl-$VERSION-${{ matrix.platform }}.rpm
+
       - uses: actions/upload-artifact@v4
         with:
           name: archive-${{ matrix.platform }}
-          path: release/*.zip
+          path: release/*
           if-no-files-found: error
 
-      # L'extension Visual Studio Code (proposée par l'installateur). Un échec ne bloque pas la release : l'installateur
-      # n'a alors simplement pas la tâche « extension ».
-      - uses: actions/setup-node@v4
-        if: matrix.platform == 'win-x64'
-        with:
-          node-version: 20
-
-      - name: Construire l'extension Visual Studio Code
-        if: matrix.platform == 'win-x64'
-        id: vsix
+      # L'extension Visual Studio Code (construite par son propre job) : l'installateur la propose si elle est là.
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Windows'
         continue-on-error: true
-        working-directory: editors/vscode
-        shell: bash
-        run: |
-          npm ci --omit=dev
-          npx --yes @vscode/vsce package --skip-license --out "../../rgl.vsix"
-          test -f ../../rgl.vsix
+        with:
+          name: extension
+          path: extension
 
       - name: Installateur Windows
-        if: matrix.platform == 'win-x64'
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          $arguments = @("/DAppVersion=$env:VERSION", "/DSourceExe=$PWD\dist\rgl.exe")
-          if (Test-Path rgl.vsix) { $arguments += "/DVsixFile=$PWD\rgl.vsix" } else { Write-Warning "extension absente : l'installateur ne la proposera pas" }
+          $arguments = @("/DAppVersion=$env:VERSION", "/DSourceExe=$PWD\dist\rgl.exe", "/DArchitecture=${{ matrix.installer }}", "/DOutputSuffix=${{ matrix.suffix }}")
+          if (Test-Path extension\rgl.vsix) { $arguments += "/DVsixFile=$PWD\extension\rgl.vsix" } else { Write-Warning "extension absente : l'installateur ne la proposera pas" }
           & $iscc @arguments installer\rgl.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué ($LASTEXITCODE)" }
           Get-ChildItem installer\Output
 
       - uses: actions/upload-artifact@v4
-        if: matrix.platform == 'win-x64'
+        if: runner.os == 'Windows'
         with:
-          name: installateur
+          name: installateur-${{ matrix.platform }}
           path: installer/Output/rgl-setup-*.exe
           if-no-files-found: error
 
@@ -177,7 +257,7 @@ jobs:
         working-directory: assets
         run: |
           ls -l
-          sha256sum rgl-*.zip rgl-setup-*.exe > SHA256SUMS.txt
+          sha256sum rgl-*.zip rgl-*.deb rgl-*.rpm rgl-setup-*.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Créer la release

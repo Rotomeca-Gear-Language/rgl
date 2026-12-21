@@ -1,0 +1,22 @@
+﻿LICENCES DE RGL
+
+RGL réunit trois choses, qui n'ont pas la même licence.
+
+  - Le COMPILATEUR (rgl) : licence publique de l'Union européenne, EUPL 1.2. Son texte complet est l'étape suivante de cet
+    assistant. Modifier le compilateur et distribuer le résultat (ou l'offrir en service réseau) oblige à publier vos
+    modifications sous EUPL ou sous une licence compatible (GPL, AGPL, LGPL, MPL, CeCILL...).
+
+  - Le RUNTIME C++ et la BIBLIOTHEQUE STANDARD : Apache-2.0 avec les exceptions LLVM. Ils sont intégrés dans chaque programme
+    que RGL produit.
+
+  - Les composants TIERS (CTRE, .NET, Markdig, tables Unicode...) : leur propre licence. Tous les textes sont installés dans
+    le sous-dossier « licenses » du dossier de RGL, avec LICENSING.md et THIRD-PARTY-NOTICES.md.
+
+CE QUE CELA VEUT DIRE POUR VOUS
+
+  - Le code RGL que vous écrivez est à vous, sans condition.
+  - Le programme que produit rgl est à vous aussi, sous la licence de votre choix, y compris propriétaire : il n'est pas une
+    oeuvre derivée du compilateur, et l'exception LLVM vous dispense de reproduire la licence du runtime dans l'exécutable.
+    Il vous reste à respecter les licences des sources que vous utilisez vous-même (vos paquets, vos bibliothèques C/C++).
+
+Ce texte résume la position du projet ; ce n'est pas un avis juridique. Le texte des licences fait foi.

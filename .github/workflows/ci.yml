@@ -59,12 +59,20 @@ jobs:
     needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    # Les passages ARM64 sont à titre d'information : ils disent si le compilateur et le runtime tiennent sur ARM, sans
+    # empêcher une release si un runner ARM a un accès difficile. Seul le groupe « rapides » y tourne.
+    continue-on-error: ${{ endsWith(matrix.os, '-arm') }}
     strategy:
       # Un système ou un groupe qui échoue ne doit pas cacher le résultat des autres.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, ubuntu-24.04-arm, windows-11-arm]
         group: ${{ fromJSON(needs.plan.outputs.groups) }}
+        exclude:
+          - { os: ubuntu-24.04-arm, group: lourds }
+          - { os: ubuntu-24.04-arm, group: instables }
+          - { os: windows-11-arm, group: lourds }
+          - { os: windows-11-arm, group: instables }
     steps:
       - uses: actions/checkout@v4
 
@@ -110,9 +118,9 @@ jobs:
           path: |
             ${{ runner.temp }}/rgl-tmp/rgl-tests-cache
             ${{ runner.temp }}/rgl-tmp/rgl-tests-runtime
-          key: tests-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('runtime/**', 'std/**', 'Build/Toolchain/**', 'tools/toolchain.json') }}
+          key: tests-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-${{ hashFiles('runtime/**', 'std/**', 'Build/Toolchain/**', 'tools/toolchain.json') }}
           restore-keys: |
-            tests-${{ runner.os }}-${{ matrix.group }}-
+            tests-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-
 
       - name: Construire
         run: dotnet build rgl.slnx --configuration Debug
@@ -146,7 +154,7 @@ jobs:
         if: steps.tests.outcome == 'failure' && matrix.group == 'instables'
         shell: bash
         run: |
-          echo "::warning title=Tests instables (${{ runner.os }})::Des tests de modules instables (Paper, HTTP, réseau) ont échoué : sans effet sur la CI, voir l'artefact tests-${{ runner.os }}-instables."
+          echo "::warning title=Tests instables (${{ runner.os }})::Des tests de modules instables (Paper, HTTP, réseau) ont échoué : sans effet sur la CI, voir l'artefact tests-${{ runner.os }}-${{ runner.arch }}-instables."
           echo "### ⚠️ Tests instables en échec (${{ runner.os }})" >> "$GITHUB_STEP_SUMMARY"
 
       # Enregistré même si des tests échouent : les compilations réussies servent au passage suivant.
@@ -157,7 +165,7 @@ jobs:
           path: |
             ${{ runner.temp }}/rgl-tmp/rgl-tests-cache
             ${{ runner.temp }}/rgl-tmp/rgl-tests-runtime
-          key: tests-${{ runner.os }}-${{ matrix.group }}-${{ hashFiles('runtime/**', 'std/**', 'Build/Toolchain/**', 'tools/toolchain.json') }}
+          key: tests-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}-${{ hashFiles('runtime/**', 'std/**', 'Build/Toolchain/**', 'tools/toolchain.json') }}
 
       # Un échec de compilation C++ d'un test n'affiche que « le C++ généré ne compile pas » :
       # le détail de Clang est dans build.log, que l'on garde pour le lire.
@@ -165,7 +173,7 @@ jobs:
         if: failure() || steps.tests.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs-${{ runner.os }}-${{ matrix.group }}
+          name: build-logs-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}
           path: ${{ runner.temp }}/rgl-tmp/rgl-tests-cache/projets/*/build.log
           if-no-files-found: ignore
           retention-days: 14
@@ -175,7 +183,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tests-${{ runner.os }}-${{ matrix.group }}
+          name: tests-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 14
