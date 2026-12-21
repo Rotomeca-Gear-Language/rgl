@@ -109,9 +109,9 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Construire l'exécutable
-        working-directory: tools
         shell: bash
-        run: dotnet run publish.cs -- --rid "${{ matrix.rid }}" -o ../dist
+        # Même commande que tools/publish.cs : le programme à fichier unique (dotnet run) échoue à restaurer sous le SDK 11 des runners.
+        run: dotnet publish rgl.csproj -c Release -r "${{ matrix.rid }}" --self-contained -p:PublishSingleFile=true -o dist
 
       - name: Vérifier la version de l'exécutable
         shell: bash
