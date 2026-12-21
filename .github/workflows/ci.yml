@@ -3,8 +3,9 @@ name: ci
 # La 1.0 promet Windows et Linux : la suite de tests tourne sur les deux.
 #
 # La suite compile de vrais programmes C++ (Zig) : c'est ce qui la rend longue. Trois choses la raccourcissent :
-#   - elle est coupée en groupes qui tournent en parallèle : « rapides », « lourds » (profils de build, unsafe…)
-#     et « instables » (Paper, HTTP, réseau : hors promesse de la 1.0, un échec n'y bloque rien) ;
+#   - elle est coupée en groupes qui tournent en parallèle : « rapides » (en trois parties, rapides-1 à rapides-3, de poids
+#     voisin), « lourds » (profils de build, unsafe…) et « instables » (Paper, HTTP, réseau : hors promesse de la 1.0,
+#     un échec n'y bloque rien) ;
 #   - une demande de fusion ne lance que les « rapides » ; la suite complète tourne sur main ;
 #   - les compilations des tests (runtime, bibliothèque standard) sont gardées en cache d'un passage à l'autre.
 
@@ -33,6 +34,28 @@ env:
   # Les classes de tests « lourds » (voir plus haut). Le reste est « rapides ».
   HEAVY_TEST_CLASSES: >-
     BuildProfileTests CustomAnnotationTests ProjectAssetsTests UnsafeTests StdPngTests
+  # Les parties 1 et 2 des tests rapides (classes choisies d'après les durées mesurées : environ un tiers du travail chacune).
+  # La partie 3 prend tout le reste, y compris les classes ajoutées plus tard : aucun test ne peut être oublié.
+  SHARD_1_CLASSES: >-
+    AnnotationEditorTests AnnotationTests AstPrinterTests BinderTests CliRunnerTests DatasetEditorTests
+    DatasetExtensionTests DeprecatedEverywhereTests DescriptorEditorTests DiagnosticCoverageTests DurationTests
+    FileStreamTests FormatterTests IconTests ImportFileTests IntelliSenseTests JsonTests LicenseFilesTests
+    LoopFusionTests MatchValueTests MutableDatasetTests NativeTests NewBoxIndexTests NumericLimitTests
+    OwnedReturnTests PackageEditorTests PaperEditorTests ParserTests PrecastTests ProjectManifestTests
+    ReferenceExamplesTests RglProjectTests RuntimeTests SoaFixedTests SoaRowsTests SourceSpanTests StdAesTests
+    StdConfigTests StdDequeLruTests StdHeapDecimalTests StdLibraryTests StdMarkdownTests StdMathTests
+    StdTestModuleTests StdTextTests StdTimeExtraTests StdTimeZoneTests StdWordsTemplateTests TableTests
+    TestCommandTests TrainStepCompletionTests VectorizationReportTests
+  SHARD_2_CLASSES: >-
+    ArenaTests AsyncTests CodeActionTests CommandLineParserTests CompactPositionTests DatasetTests
+    DefaultParameterTests DiagnosticsTests DocumentationTests EditorTests ExtensionFileTests GearOverloadTests
+    GenericTests ImportJsonTests IngotLiteralTests InstallerScriptTests MemoryCountersTests ModuleTests
+    ModulesTests MoldCompletionTests MoldSkeletonTests NativeComponentTests NativeDescriptorTests
+    NativeExceptionTests NativeSettingsTests NavigationTests OldCompilerTests OptimizationReportTests
+    OverflowModeTests PackageCommandTests PackageImportTests PaperLineMapTests PaperMarkupEditorTests
+    ProjectInitializerTests SourceTextTests SpawnTests StdCborTests StdComplexTimeTests StdCompressionTests
+    StdEd25519Tests StdGeometryTests StdJsonTextTests StdStatsRandomTests StdStructuresTests StdSystemTests
+    StdTerminalSignalsTests StdTests StdTimeTests StdTlsTests StdUnicodeTests SyntaxFactsTests TestFileTests
   # Les classes de tests des modules « instables » (Paper, HTTP, réseau : hors promesse de la 1.0).
   # Leur groupe tourne, mais un échec ne fait pas échouer la CI.
   UNSTABLE_TEST_CLASSES: >-
@@ -49,9 +72,9 @@ jobs:
       - id: plan
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo 'groups=["rapides"]' >> "$GITHUB_OUTPUT"
+            echo 'groups=["rapides-1","rapides-2","rapides-3"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'groups=["rapides","lourds","instables"]' >> "$GITHUB_OUTPUT"
+            echo 'groups=["rapides-1","rapides-2","rapides-3","lourds","instables"]' >> "$GITHUB_OUTPUT"
           fi
 
   test:
@@ -75,6 +98,16 @@ jobs:
           - { os: windows-11-arm, group: instables }
     steps:
       - uses: actions/checkout@v4
+
+      # Sous Windows, l'antivirus analyse chaque objet et chaque exécutable que la suite écrit (des milliers) : les dossiers de travail
+      # lui sont retirés. Un échec ici (droits) ne change que la vitesse.
+      - name: Exclure les dossiers de travail de l'antivirus (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Add-MpPreference -ExclusionPath $env:RUNNER_TEMP, $env:GITHUB_WORKSPACE, "$env:LOCALAPPDATA\rgl", "$env:USERPROFILE\.nuget"
+          Get-MpPreference | Select-Object -ExpandProperty ExclusionPath
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -134,8 +167,13 @@ jobs:
             for c in $HEAVY_TEST_CLASSES; do filter="${filter:+$filter|}FullyQualifiedName~.$c."; done
           elif [ "${{ matrix.group }}" = "instables" ]; then
             for c in $UNSTABLE_TEST_CLASSES; do filter="${filter:+$filter|}FullyQualifiedName~.$c."; done
+          elif [ "${{ matrix.group }}" = "rapides-1" ]; then
+            for c in $SHARD_1_CLASSES; do filter="${filter:+$filter|}FullyQualifiedName~.$c."; done
+          elif [ "${{ matrix.group }}" = "rapides-2" ]; then
+            for c in $SHARD_2_CLASSES; do filter="${filter:+$filter|}FullyQualifiedName~.$c."; done
           else
-            for c in $HEAVY_TEST_CLASSES $UNSTABLE_TEST_CLASSES; do filter="${filter:+$filter&}FullyQualifiedName!~.$c."; done
+            # rapides-3 : tout ce que les autres groupes ne nomment pas.
+            for c in $HEAVY_TEST_CLASSES $UNSTABLE_TEST_CLASSES $SHARD_1_CLASSES $SHARD_2_CLASSES; do filter="${filter:+$filter&}FullyQualifiedName!~.$c."; done
           fi
           echo "Filtre : $filter"
           echo "filter=$filter" >> "$GITHUB_OUTPUT"

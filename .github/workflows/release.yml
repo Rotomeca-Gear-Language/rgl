@@ -49,15 +49,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           case "$version" in *-beta.*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
 
-      # Une release ne part que d'un commit dont la CI est verte (la suite complète tourne sur main).
+      # Une release ne part que d'un commit dont les tests obligatoires sont verts. Les groupes « instables » et les machines ARM
+      # sont facultatifs dans la CI (ils ne la font pas échouer) : on ne les attend pas.
       - name: Vérifier que la CI de ce commit est verte
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          conclusion="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion,status --jq 'map(select(.status=="completed")) | .[0].conclusion')"
-          echo "CI de $GITHUB_SHA : ${conclusion:-aucune}"
-          test "$conclusion" = "success" || { echo "::error::la CI de ce commit n'est pas verte (${conclusion:-aucun passage terminé}) : pas de release"; exit 1; }
+          run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')"
+          test -n "$run_id" || { echo "::error::aucune CI pour ce commit : pas de release"; exit 1; }
+          gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json jobs --jq '.jobs[] | select(.name | test("instables|-arm") | not) | "\(.status) \(.conclusion) \(.name)"' | tee required.txt
+          test -s required.txt || { echo "::error::la CI de ce commit n'a aucun job obligatoire terminé : pas de release"; exit 1; }
+          if grep -v "^completed success " required.txt; then
+            echo "::error::des jobs obligatoires de la CI ne sont pas terminés ou pas verts (ci-dessus) : pas de release"
+            exit 1
+          fi
 
   # L'extension Visual Studio Code, la même pour toutes les plateformes. Un échec ne bloque pas la release :
   # l'installateur n'a alors simplement pas la tâche « extension ».
