@@ -181,16 +181,19 @@ jobs:
           printf '#!/bin/sh\necho "RGL est installé. Lancez « rgl setup » pour installer Zig (le compilateur C++), OpenSSL et Doxygen pour votre utilisateur."\n' > after-install.sh
           docs=/usr/share/doc/rgl
           common=(-s dir -n rgl -v "$package_version" --url https://github.com/Rotomeca-Gear-Language/rgl
-                  --description "Compilateur du langage RGL (transpile en C++, compilé par Zig)" --category devel --after-install after-install.sh
-                  "dist/rgl=/usr/bin/rgl" "LICENSE=$docs/LICENSE" "LICENSING.md=$docs/LICENSING.md" "THIRD-PARTY-NOTICES.md=$docs/THIRD-PARTY-NOTICES.md" "licenses=$docs/licenses")
+                  --description "Compilateur du langage RGL (transpile en C++, compilé par Zig)" --category devel --after-install after-install.sh)
+          # fpm veut tous ses drapeaux avant le premier argument : les fichiers à ranger viennent en dernier.
+          files=("dist/rgl=/usr/bin/rgl" "LICENSE=$docs/LICENSE" "LICENSING.md=$docs/LICENSING.md" "THIRD-PARTY-NOTICES.md=$docs/THIRD-PARTY-NOTICES.md" "licenses=$docs/licenses")
           fpm "${common[@]}" -a "${{ matrix.deb }}" -t deb -p "release/rgl-$RGL_VERSION-${{ matrix.platform }}.deb" \
               --license "EUPL-1.2 AND Apache-2.0 WITH LLVM-exception" \
               --depends libc6 --depends libstdc++6 --depends zlib1g \
-              --depends "libicu-dev | libicu70 | libicu72 | libicu74 | libicu76"
+              --depends "libicu-dev | libicu70 | libicu72 | libicu74 | libicu76" \
+              "${files[@]}"
           rpm_arch="${{ matrix.rpm }}"
           fpm "${common[@]}" -a "$rpm_arch" -t rpm -p "release/rgl-$RGL_VERSION-${{ matrix.platform }}.rpm" \
               --license "EUPL-1.2 AND Apache-2.0 WITH LLVM-exception" \
-              --depends glibc --depends libstdc++ --depends zlib --depends libicu
+              --depends glibc --depends libstdc++ --depends zlib --depends libicu \
+              "${files[@]}"
           ls -l release
 
       # Le .deb s'installe et lance « rgl » ; le .rpm se lit (la machine n'est pas une Fedora).
