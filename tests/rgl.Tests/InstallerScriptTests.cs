@@ -28,7 +28,7 @@ public partial class InstallerScriptTests
         Assert.True(files.Count >= 4, "le script doit nommer au moins l'icône, la licence, l'icône des fichiers et la licence copiée");
         foreach (var match in files)
         {
-            var path = Path.Combine(root, "installer", match.Groups["path"].Value);
+            var path = Path.Combine(root, "installer", match.Groups["path"].Value.Replace('\\', Path.DirectorySeparatorChar));
             // Un « dossier\* » désigne un dossier qui doit exister et ne pas être vide.
             if (path.EndsWith('*')) Assert.True(Directory.Exists(Path.GetDirectoryName(path)) && Directory.GetFiles(Path.GetDirectoryName(path)!).Length > 0, match.Groups["path"].Value);
             else Assert.True(File.Exists(path), match.Groups["path"].Value);
