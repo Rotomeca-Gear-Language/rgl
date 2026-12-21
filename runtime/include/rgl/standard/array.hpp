@@ -349,9 +349,10 @@ class array : public detail::readable<array<T>, T> {
         capacity_ = capacity;
     }
 
+    // Les éléments se détruisent en ordre inverse de leur rang : le dernier ajouté se ferme le premier (il compte pour des valeurs à cycle de vie).
     void _destroy() noexcept {
         if constexpr (!std::is_trivially_destructible_v<T>) {
-            for (std::size_t i = 0; i < size_; ++i) data_[i].~T();
+            for (std::size_t i = size_; i > 0; --i) data_[i - 1].~T();
         }
         if (data_) release_block(_allocator(), data_);
         data_ = nullptr;
@@ -608,6 +609,21 @@ array<T> make_array(const Parts&... parts) {
     array<T> result;
     result.reserve(total);
     (detail::add_part<T>(result, parts), ...);
+    return result;
+}
+
+// Les éléments d'un tableau dont le type ne se copie pas (une valeur à cycle de vie) : un agrégat les reçoit de gauche à droite, chacun construit en
+// place (aucune copie, aucun ordre d'évaluation laissé au compilateur), puis make_owned_array les déplace dans un tableau d'une seule allocation.
+template <class T, std::size_t N>
+struct owned_items {
+    T items[N];
+};
+
+template <class T, std::size_t N>
+array<T> make_owned_array(owned_items<T, N>&& source) {
+    array<T> result;
+    result.reserve(N);
+    for (std::size_t i = 0; i < N; ++i) result.push(static_cast<T&&>(source.items[i]));
     return result;
 }
 

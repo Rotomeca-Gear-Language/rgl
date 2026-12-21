@@ -258,7 +258,7 @@ internal sealed partial class Binder
 
         if (context.ReturnType == PrimitiveType.Void) return new IrBlock(expression.Span, [new IrExpressionStatement(value.Span, value)]);
 
-        var converted = _ConvertTo(value, context.ReturnType, $"la lambda renvoie un « {context.ReturnType} »");
+        var converted = _NoCopyOnReturn(_ConvertTo(value, context.ReturnType, $"la lambda renvoie un « {context.ReturnType} »"), value.Span);
         return converted is null ? null : new IrBlock(expression.Span, [new IrReturn(value.Span, converted)]);
     }
 

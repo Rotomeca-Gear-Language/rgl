@@ -270,6 +270,36 @@ void test_dictionary() {
 }
 
 // Construit par de nombreux ajouts dans un ordre brouillé : le tampon est versé plusieurs fois, et toutes les lectures voient toutes les clés.
+// Un type qui ne se copie pas, comme une valeur à cycle de vie : le tableau le déplace en grandissant, le construit en place depuis un littéral
+// et le détruit en ordre inverse (le dernier élément ajouté se ferme le premier).
+struct closing_probe {
+    static inline std::int32_t log[16];
+    static inline std::size_t count = 0;
+    std::int32_t id;
+    bool alive = true;
+    explicit closing_probe(std::int32_t value) : id(value) {}
+    closing_probe(const closing_probe&) = delete;
+    closing_probe& operator=(const closing_probe&) = delete;
+    closing_probe(closing_probe&& other) noexcept : id(other.id), alive(other.alive) { other.alive = false; }
+    closing_probe& operator=(closing_probe&&) = delete;
+    ~closing_probe() {
+        if (alive) log[count++] = id;
+    }
+};
+
+void test_array_of_owned_values() {
+    closing_probe::count = 0;
+    {
+        auto numbers = rgl::standard::make_owned_array(rgl::standard::owned_items<closing_probe, 2>{closing_probe(1), closing_probe(2)});
+        CHECK(numbers.size() == 2);
+        for (std::int32_t i = 3; i <= 6; ++i) numbers.push(closing_probe(i));   // plus de quatre : l'ancien bloc est remplacé, les éléments déplacés
+        CHECK(numbers.size() == 6);
+        CHECK(closing_probe::count == 0);                                       // déplacer ne ferme rien
+    }
+    CHECK(closing_probe::count == 6);
+    for (std::size_t i = 0; i < 6; ++i) CHECK(closing_probe::log[i] == static_cast<std::int32_t>(6 - i));
+}
+
 void test_dictionary_batches() {
     dictionary<std::int32_t, std::int32_t> table;
     constexpr std::int32_t count = 5000;
@@ -342,6 +372,7 @@ int main() {
     test_conversions();
     test_dictionary();
     test_dictionary_batches();
+    test_array_of_owned_values();
     test_tuple();
     test_text();
     CHECK(Counting::live == 0);

@@ -364,7 +364,7 @@ internal sealed partial class Binder
             if (value is not null)
             {
                 if (symbol.BodyType == PrimitiveType.Void) statement = new IrExpressionStatement(value.Span, value);
-                else if (_ConvertTo(value, symbol.BodyType, $"« {symbol.Name} » renvoie un « {_ExpectedBody(symbol)} »") is { } converted)
+                else if (_NoCopyOnReturn(_ConvertTo(value, symbol.BodyType, $"« {symbol.Name} » renvoie un « {_ExpectedBody(symbol)} »"), value.Span) is { } converted)
                     statement = new IrReturn(value.Span, converted);
             }
             body = new IrBlock(gear.ExpressionBody!.Span, statement is null ? [] : [statement]);

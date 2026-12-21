@@ -155,9 +155,15 @@ internal sealed partial class Binder
                         "par exemple : [...autres, 4]");
                     failed = true;
                 }
+                else if (LifecycleRules.Has(((ArrayType)_Unbranded(value).Type).Element))
+                {
+                    _Error(spread.Span, DiagnosticCodes.LifecycleCopy, $"« {value.Type} » a un cycle de vie : « ... » en copierait les éléments", "copie interdite",
+                        "une valeur à cycle de vie n'a qu'un propriétaire : range les éléments un à un dans le nouveau tableau");
+                    failed = true;
+                }
                 else parts.Add(new IrArrayPart(_Unbranded(value), true));
             }
-            else if (_BindExpected(element, target?.Element) is { } value) parts.Add(new IrArrayPart(value, false));
+            else if (_NoCopy(_BindExpected(element, target?.Element), element.Span, "un élément de tableau") is { } value) parts.Add(new IrArrayPart(value, false));
             else failed = true;
         }
         if (failed) return null;
@@ -498,6 +504,7 @@ internal sealed partial class Binder
                 }
                 var element = _BindExpected(call.Arguments[0], array.Element);
                 var pushed = element is null ? null : _ConvertTo(element, array.Element, $"les éléments de « {member.Target.Span.Text} » sont des « {array.Element} »");
+                pushed = _NoCopy(pushed, call.Arguments[0].Span, $"« {member.Target.Span.Text} »");
                 return pushed is null ? null : new IrPush(call.Span, target, pushed);
 
             case (DictionaryType dictionary, "add"):

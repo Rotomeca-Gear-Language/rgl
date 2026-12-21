@@ -7,6 +7,7 @@ using Rgl.IR;
 using Rgl.IR.Expressions;
 using Rgl.IR.Types;
 using Rgl.Syntax;
+using Rgl.Text;
 
 namespace Rgl.Binding;
 
@@ -154,12 +155,25 @@ internal sealed partial class Binder
             return left;
         }
 
+        if (_RejectLifecycleChoice(binary.Span, "??", nullable.Inner)) return null;
         if (_Coerce(right, nullable.Inner) is { } value) return new IrCoalesce(binary.Span, nullable.Inner, left, value);
         if (_Coerce(right, nullable) is { } maybe) return new IrCoalesce(binary.Span, nullable, left, maybe);
 
         _Error(right.Span, DiagnosticCodes.TypeMismatch, $"la valeur de secours de « ?? » doit être un « {nullable.Inner} », pas un « {right.Type} »", $"de type « {right.Type} »",
             $"« {left.Span.Text} » est un « {nullable} » : la droite le remplace quand il est null");
         return null;
+    }
+
+    /// <summary>
+    /// <c>??</c>, <c>?°</c> et <c>?.</c> rendent la valeur lue ou une autre : sur une valeur à cycle de vie, ce serait une copie (E137, pas encore pris en charge).
+    /// Rend vrai après l'erreur.
+    /// </summary>
+    private bool _RejectLifecycleChoice(SourceSpan span, string symbol, IrType type)
+    {
+        if (!LifecycleRules.Has(type)) return false;
+        _Error(span, DiagnosticCodes.LifecycleUnsupported, $"« {symbol} » sur un « {type} », qui a un cycle de vie : il en rendrait une copie", "copie interdite",
+            "teste la valeur avant de l'utiliser : if (x not eq null) { … } ; une valeur à cycle de vie n'a qu'un propriétaire");
+        return true;
     }
 
     /// <summary>
@@ -175,6 +189,7 @@ internal sealed partial class Binder
 
         var nullable = left.Type as NullableType;
         var core = nullable?.Inner ?? left.Type;
+        if (_RejectLifecycleChoice(binary.Span, "?°", core)) return null;
 
         if (core is MoldType mold)
         {
@@ -223,6 +238,7 @@ internal sealed partial class Binder
         }
 
         if (_FieldOf(access, nullable.Inner) is not { } field) return null;
+        if (_RejectLifecycleChoice(access.Span, "?.", field.Type)) return null;
         var result = field.Type as NullableType ?? new NullableType(field.Type);
         return new IrSafeAccess(access.Span, result, target, field);
     }
