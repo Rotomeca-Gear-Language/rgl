@@ -102,8 +102,8 @@ internal sealed partial class DocSiteBuilder
         var main = page.Main;
         var sb = new StringBuilder();
         var project = DocHtml.Escape(_input.ProjectName);
-        var moduleLink = _FirstPageOf(page.Module) is { } first ? _Rel(from, first.Path) : _Rel(from, "index.html");
-        sb.Append("<rds-breadcrumb><a href=\"").Append(_Rel(from, "index.html")).Append("\">").Append(project).Append("</a><a href=\"").Append(moduleLink).Append("\">")
+        var moduleLink = _FirstPageOf(page.Module) is { } first ? _Rel(from, first.Path) : _Rel(from, _Home);
+        sb.Append("<rds-breadcrumb><a href=\"").Append(_Rel(from, _Home)).Append("\">").Append(project).Append("</a><a href=\"").Append(moduleLink).Append("\">")
             .Append(DocHtml.Escape(page.Module)).Append("</a><span>").Append(DocHtml.Escape(page.Title)).Append("</span></rds-breadcrumb>\n");
 
         sb.Append("<div class=\"rd-head\">\n<div class=\"rd-badges\">\n");

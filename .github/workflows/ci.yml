@@ -224,11 +224,19 @@ jobs:
           PY
 
       - name: Générer la documentation
-        run: dotnet run --project rgl.csproj --configuration Release --no-build -- doc -d "$RUNNER_TEMP/std-doc" --cpp
+        env:
+          # Adresse du site web de RGL : index.html y redirige et le menu a un bouton « Site web ».
+          # Pour la changer sans toucher au code : variable de dépôt RGL_WEBSITE_URL (Settings > Variables).
+          RGL_WEBSITE_URL: ${{ vars.RGL_WEBSITE_URL || 'https://rgl-website-tmp-dockerfile.onrender.com' }}
+        run: dotnet run --project rgl.csproj --configuration Release --no-build -- doc -d "$RUNNER_TEMP/std-doc" --cpp --website "$RGL_WEBSITE_URL"
 
       - name: Vérifier la sortie
+        env:
+          RGL_WEBSITE_URL: ${{ vars.RGL_WEBSITE_URL || 'https://rgl-website-tmp-dockerfile.onrender.com' }}
         run: |
           test -f "$RUNNER_TEMP/std-doc/out/docs/index.html"
+          test -f "$RUNNER_TEMP/std-doc/out/docs/accueil.html"
+          grep -q "$RGL_WEBSITE_URL" "$RUNNER_TEMP/std-doc/out/docs/index.html"
           test -f "$RUNNER_TEMP/std-doc/out/docs/cpp/index.html"
           test "$(find "$RUNNER_TEMP/std-doc/out/docs/api" -name '*.html' | wc -l)" -gt 100
 

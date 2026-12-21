@@ -36,6 +36,7 @@ internal static class DiagnosticCodes
     /// <summary>E164 : un script (gist) refusé : hors index, fichiers non permis, dépendance hors index, <c>package-trust</c>.</summary>
     public const string InvalidScript = "E164";
 
+    /// <summary>W068 : un <c>uptr</c> local n'est peut-être pas libéré sur tous les chemins (<c>free</c>, <c>delete</c>, <c>undefine</c> ou transfert à un <c>ptr</c>).</summary>
     public const string UnsafePointerLeak = "W068";
     public const string UnsafeRequired = "E147";
     public const string NativePackRequired = "E148";

@@ -42,7 +42,7 @@ internal sealed partial class DocSiteBuilder
         var modules = _Modules().ToList();
         sb.Append("<rds-sidenav class=\"rgl-tree\" heading=\"").Append(DocHtml.Escape(_input.ProjectName)).Append(" · ").Append(modules.Count).Append(modules.Count > 1 ? " modules" : " module")
             .Append("\" label=\"Arborescence de la documentation\">\n<div class=\"rds-sn-list\">\n");
-        sb.Append("<a class=\"rd-home\" href=\"").Append(_Rel(from, "index.html")).Append('"').Append(current == "index.html" ? " aria-current=\"page\"" : "")
+        sb.Append("<a class=\"rd-home\" href=\"").Append(_Rel(from, _Home)).Append('"').Append(current == _Home ? " aria-current=\"page\"" : "")
             .Append("><rds-icon name=\"house\"></rds-icon><span>Accueil (README)</span></a>\n");
 
         var present = new SortedSet<char>();
@@ -86,7 +86,7 @@ internal sealed partial class DocSiteBuilder
     {
         var root = _Rel(from, "_assets/").TrimEnd('/');
         var first = _pages.OrderBy(p => p.Module, StringComparer.OrdinalIgnoreCase).ThenBy(p => _GroupOrder(p)).ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
-        var apiLink = first is null ? _Rel(from, "index.html") : _Rel(from, first.Path);
+        var apiLink = first is null ? _Rel(from, _Home) : _Rel(from, first.Path);
         var sb = new StringBuilder();
         sb.Append("<!doctype html>\n<html lang=\"").Append(DocHtml.Escape(_input.Language)).Append("\" data-theme=\"code-dark\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>")
             .Append(DocHtml.Escape(title)).Append(" — ").Append(DocHtml.Escape(_input.ProjectName)).Append("</title>\n")
@@ -96,9 +96,10 @@ internal sealed partial class DocSiteBuilder
             .Append("<link rel=\"stylesheet\" href=\"").Append(root).Append("/rgl-doc.css\">\n")
             .Append("<script src=\"").Append(root).Append("/rotomeca/components/bundle.js\"></script>\n</head>\n<body>\n<div class=\"rgl\">\n");
 
-        sb.Append("<rds-header>\n<a slot=\"brand\" class=\"rd-brand\" href=\"").Append(_Rel(from, "index.html")).Append("\"><rds-icon name=\"settings\" size=\"lg\"></rds-icon>")
-            .Append(DocHtml.Escape(_input.ProjectName)).Append(" <small>/ doc</small></a>\n<nav slot=\"nav\"><a href=\"").Append(_Rel(from, "index.html")).Append('"').Append(current == "index.html" ? " aria-current=\"page\"" : "")
-            .Append(">Accueil</a><a href=\"").Append(apiLink).Append('"').Append(current is not null && current != "index.html" ? " aria-current=\"page\"" : "").Append(">Référence API</a>").Append(_input.CppRuntime ? "<a href=\"" + _Rel(from, CppRuntimeDocs.Folder + "/index.html") + "\">Runtime C++</a>" : "").Append("</nav>\n");
+        sb.Append("<rds-header>\n<a slot=\"brand\" class=\"rd-brand\" href=\"").Append(_Rel(from, _Home)).Append("\"><rds-icon name=\"settings\" size=\"lg\"></rds-icon>")
+            .Append(DocHtml.Escape(_input.ProjectName)).Append(" <small>/ doc</small></a>\n<nav slot=\"nav\"><a href=\"").Append(_Rel(from, _Home)).Append('"').Append(current == _Home ? " aria-current=\"page\"" : "")
+            .Append(">Accueil</a><a href=\"").Append(apiLink).Append('"').Append(current is not null && current != _Home ? " aria-current=\"page\"" : "").Append(">Référence API</a>").Append(_input.CppRuntime ? "<a href=\"" + _Rel(from, CppRuntimeDocs.Folder + "/index.html") + "\">Runtime C++</a>" : "")
+            .Append(_input.Website is { } website ? "<a class=\"rd-website\" href=\"" + DocHtml.Escape(website) + "\" rel=\"noopener\">Site web</a>" : "").Append("</nav>\n");
         if (_input.Version is { Length: > 0 } version) sb.Append("<rds-badge slot=\"actions\" tone=\"brand\">v").Append(DocHtml.Escape(version)).Append("</rds-badge>\n");
         sb.Append("<rds-icon-button slot=\"actions\" icon=\"moon\" label=\"Basculer le mode nuit\" toggle id=\"rgl-theme-toggle\"></rds-icon-button>\n</rds-header>\n");
 
@@ -116,7 +117,7 @@ internal sealed partial class DocSiteBuilder
 
     private (string Html, List<TocItem> Toc) _Index()
     {
-        var from = "index.html";
+        var from = _Home;
         var sb = new StringBuilder();
         var toc = new List<TocItem>();
         sb.Append("<div class=\"rd-badges\"><rds-badge tone=\"neutral\" icon=\"file\">README.md</rds-badge><span class=\"helper rd-note\">Page d'accueil générée par ")
@@ -150,13 +151,28 @@ internal sealed partial class DocSiteBuilder
         return (sb.ToString(), toc);
     }
 
+    // ----- La redirection vers le site web -----
+
+    /// <summary>Le fichier de l'accueil du site : <c>index.html</c>, ou <c>accueil.html</c> quand <c>index.html</c> redirige vers le site web.</summary>
+    private string _Home => _input.Website is null ? "index.html" : "accueil.html";
+
+    private string _Redirect(string target)
+    {
+        var url = DocHtml.Escape(target);
+        return "<!doctype html>\n<html lang=\"" + DocHtml.Escape(_input.Language) + "\">\n<head>\n<meta charset=\"utf-8\">\n<title>" + DocHtml.Escape(_input.ProjectName) + "</title>\n"
+            + "<meta http-equiv=\"refresh\" content=\"0; url=" + url + "\">\n<link rel=\"canonical\" href=\"" + url + "\">\n"
+            + "<script>location.replace(" + System.Text.Json.JsonSerializer.Serialize(target).Replace("<", "\\u003c") + ");</script>\n</head>\n<body>\n"
+            + "<p>Redirection vers <a href=\"" + url + "\">le site web</a>… La <a href=\"accueil.html\">documentation</a> est ici.</p>\n</body>\n</html>\n";
+    }
+
     // ----- L'écriture -----
 
     private IReadOnlyList<DocSiteFile> _Write()
     {
         var files = new List<DocSiteFile>();
         var (indexHtml, indexToc) = _Index();
-        files.Add(new DocSiteFile("index.html", _Shell("index.html", _input.ProjectName, "index.html", indexHtml, indexToc)));
+        files.Add(new DocSiteFile(_Home, _Shell(_Home, _input.ProjectName, _Home, indexHtml, indexToc)));
+        if (_input.Website is { } target) files.Add(new DocSiteFile("index.html", _Redirect(target)));
         foreach (var page in _pages)
         {
             var toc = new List<TocItem>();

@@ -20,7 +20,7 @@ Documentation complète du langage RGL (V3) et de son compilateur, établie en c
 | 14 | [Web : HTTP et Paper](14-web-http-paper.md) | Serveur, client, pages réactives |
 | 15 | [Recettes](15-recettes.md) | « Comment faire … ? » |
 | 16 | [Référence de la std](16-reference-std.md) | Tous les modules et signatures |
-| 17 | [Diagnostics](17-diagnostics.md) | Lire un diagnostic, 194 codes |
+| 17 | [Diagnostics](17-diagnostics.md) | Lire un diagnostic, tous les codes |
 | 18 | [Limites et écarts](18-limites-et-ecarts.md) | Pas encore pris en charge, pièges, écarts avec le site |
 
 Les exemples sont dans des blocs `rgl` ; ceux précédés de `<!-- test: … -->` sont des cas testés (`run` : exécuté, sortie comparée au bloc `text` suivant).

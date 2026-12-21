@@ -18,6 +18,9 @@ internal static class DocCommand
     /// <summary>Dossier, dans <c>out</c>, où <c>rgl doc build</c> écrit.</summary>
     private const string OutputFolder = "docs";
 
+    /// <summary>Variable d'environnement qui donne l'adresse du site web quand <c>--website</c> n'est pas écrit.</summary>
+    private const string WebsiteVariable = "RGL_WEBSITE_URL";
+
     public static int Run(CommandLine commandLine, CliContext context, DiagnosticBag diagnostics)
     {
         var load = new DiagnosticBag();
@@ -56,9 +59,15 @@ internal static class DocCommand
                     return CliRunner.Failure;
                 }
             }
+            var website = commandLine.Website ?? (Environment.GetEnvironmentVariable(WebsiteVariable) is { Length: > 0 } fromEnvironment ? fromEnvironment : null);
+            if (website is not null && !(Uri.TryCreate(website, UriKind.Absolute, out var site) && site.Scheme is "http" or "https"))
+            {
+                context.Error.WriteLine($"erreur : l'adresse du site web « {website} » (--website ou {WebsiteVariable}) doit être une adresse http:// ou https://.");
+                return CliRunner.Failure;
+            }
             var readmePath = Path.Combine(project.RootDirectory, "README.md");
             var input = new DocSiteInput(project.Name, project.Manifest?.Version, File.Exists(readmePath) ? File.ReadAllText(readmePath) : null, ownEntries, descriptions, project.RootDirectory,
-                commandLine.IncludePrivate, CppRuntime: runtime is not null);
+                commandLine.IncludePrivate, CppRuntime: runtime is not null, Website: website);
             var pages = DocSiteBuilder.Build(input);
             DocSiteWriter.Write(folder, pages);
             File.WriteAllText(Path.Combine(folder, "api.json"), DocExporter.Json(project.Name, ownEntries));
@@ -76,9 +85,9 @@ internal static class DocCommand
                     context.Error.WriteLine("erreur : Doxygen a échoué" + (result is { } failed ? " :\n" + failed.Output : "."));
                     return CliRunner.Failure;
                 }
-                CppRuntimeDocs.LinkBack(cppFolder);
+                CppRuntimeDocs.LinkBack(cppFolder, website is null ? "index.html" : "accueil.html");
             }
-            context.Out.WriteLine($"Site de documentation écrit dans {Path.GetRelativePath(context.WorkingDirectory, folder)} (index.html, {pages.Count - 1} page(s) d'API, api.json, api.xml) : {documented.Count} élément(s) documenté(s) sur {ownEntries.Count}.");
+            context.Out.WriteLine($"Site de documentation écrit dans {Path.GetRelativePath(context.WorkingDirectory, folder)} (index.html, {pages.Count(p => p.Path.StartsWith("api/", StringComparison.Ordinal))} page(s) d'API, api.json, api.xml) : {documented.Count} élément(s) documenté(s) sur {ownEntries.Count}.");
             return CliRunner.Success;
         }
 

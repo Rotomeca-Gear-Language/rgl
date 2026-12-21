@@ -10,6 +10,7 @@ namespace Rgl.Docs.Site;
 /// <param name="IncludePrivate">Vrai pour écrire aussi ce qu'un autre fichier ne peut pas voir (<c>--private</c>).</param>
 /// <param name="Language">La langue de la page (<c>lang</c> de <c>html</c>).</param>
 /// <param name="CppRuntime">Vrai si le site est accompagné de la documentation Doxygen du runtime C++ (<c>cpp/</c>) : le menu y mène.</param>
+/// <param name="Website">L'adresse du site web de RGL : <c>index.html</c> y redirige (l'accueil du site de documentation devient <c>accueil.html</c>) et le menu a un bouton « Site web ». Rien si <c>null</c>.</param>
 /// <param name="UseStd">Vrai pour la std : ses modules s'importent par <c>use &lt;Module&gt;</c> au lieu de <c>import Module</c>.</param>
 internal sealed record DocSiteInput(
     string ProjectName,
@@ -21,7 +22,8 @@ internal sealed record DocSiteInput(
     bool IncludePrivate = false,
     string Language = "fr",
     bool UseStd = false,
-    bool CppRuntime = false);
+    bool CppRuntime = false,
+    string? Website = null);
 
 /// <summary>Un fichier du site, au chemin relatif à <c>out/docs</c> (séparateur <c>/</c>).</summary>
 internal sealed record DocSiteFile(string Path, string Content);

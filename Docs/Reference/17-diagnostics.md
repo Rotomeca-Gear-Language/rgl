@@ -187,6 +187,9 @@ Extrait de `Diagnostics/DiagnosticCodes.cs` (E = erreur, W = avertissement, I = 
 | E163 | E163 : un nom court (`rgl add json`) n'est pas dans l'index, ou plusieurs paquets le portent. |
 | E164 | E164 : un script (gist) refusé : hors index, fichiers non permis, dépendance hors index, `package-trust`. |
 | E165 | E165 : un réglage natif invalide (`include`, `define`, `sources`, `libraries`, `libdirs`, `system`) dans `rgl.json` ou un en-tête forge. |
+| E166 | La clé `rgl` d'un projet ou d'un paquet est illisible, plus récente que ce compilateur ou d'une autre majeure (voir « Versions du compilateur », chapitre 1). |
+| E167 | L'ancien compilateur demandé par un projet n'a pas pu être récupéré, vérifié (SHA-256) ou installé. |
+| E168 | Un `@test` mal posé (il faut un gear ordinaire sans paramètre qui renvoie `void`), ou un fichier de test qui écrit son propre train. |
 | I001 | Conversion numérique implicite sans perte (`int` vers `double`…) : une notice, rien à corriger. |
 | I002 | Mode sûr : le certificat d'un programme accepté, avec les trains vérifiés et les rails qui n'ont pas lu leur erreur. |
 | I003 | Une boucle du programme est vectorisée par Clang (`--explain-vectorization`). |
@@ -217,7 +220,9 @@ Extrait de `Diagnostics/DiagnosticCodes.cs` (E = erreur, W = avertissement, I = 
 | W065 | Mode sûr : un handler de rail finit en succès sans avoir lu l'erreur qu'il reçoit ; il se tait en la lisant ou par la métadonnée `[ignoreError]` sur le handler. |
 | W066 | Mode sûr : un rail fait échouer le train avec une erreur neuve sans avoir lu celle qu'il a reçue, qui disparaît. |
 | W067 | Le cache de RGL prend au moins 2 % du disque : `rgl cache clear` le vide. |
-| W068 |  |
+| W068 | Un `uptr` local n'est peut-être pas libéré sur tous les chemins (`free`, `delete`, `undefine` ou transfert à un `ptr`). |
 | W069 | Une boucle du programme n'est pas vectorisée par Clang, avec la raison (`--explain-vectorization`). |
 | W070 | Une optimisation du compilateur est écartée, avec la raison (`--explain-optimizations`). |
-| W071 | W071 : `link: dynamic` dans un fichier `forge: descriptor` : l'interface binaire du C++ n'est pas garantie entre deux compilateurs. |
+| W071 | `link: dynamic` dans un fichier `forge: descriptor` : l'interface binaire du C++ n'est pas garantie entre deux compilateurs. |
+| W072 | Le projet emploie des fonctionnalités instables (Paper, HTTP, natif, `cpp {}`, `unsafe`, XML, `soa mold`, Crypto) : elles peuvent changer dans une version mineure ; `"unstable": true` dans `rgl.json` fait taire l'avertissement. |
+| W073 | Une version de sécurité (`s-A.a.N`) existe pour la version de ce compilateur ; elle n'est jamais installée sans que tu l'aies choisie. |

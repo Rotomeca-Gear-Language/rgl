@@ -122,6 +122,7 @@ internal enum DocAction
 /// <param name="Doc">L'action de <c>rgl doc</c>.</param>
 /// <param name="IncludePrivate">Avec <c>rgl doc --private</c> : le site décrit aussi ce qu'un autre fichier ne peut pas voir.</param>
 /// <param name="Filter">Avec <c>rgl test --filter texte</c> : ne lance que les tests dont le nom contient ce texte.</param>
+/// <param name="Website">Avec <c>rgl doc --website &lt;url&gt;</c> : l'adresse du site web de RGL, vers laquelle <c>index.html</c> redirige.</param>
 /// <param name="CppRuntime">Avec <c>rgl doc --cpp</c> : documente aussi le runtime C++ par Doxygen et relie les deux sites.</param>
 /// <param name="Strict">Avec <c>rgl doc check --strict</c> : un avertissement de documentation fait échouer la commande ; avec <c>rgl check --strict</c> : un symbole natif utilisé et non converti.</param>
 /// <param name="Cache">L'action de <c>rgl cache</c>.</param>
@@ -154,6 +155,7 @@ internal sealed record CommandLine(
     bool IncludePrivate = false,
     string? Filter = null,
     bool CppRuntime = false,
+    string? Website = null,
     CacheAction Cache = CacheAction.Size,
     bool All = false,
     string? Class = null,
@@ -462,6 +464,7 @@ internal static class CommandLineParser
         var label = action switch { DocAction.Build => "rgl doc build", DocAction.Check => "rgl doc check", _ => "rgl doc" };
         string? file = null, directory = null;
         bool strict = false, includePrivate = false, cpp = false;
+        string? website = null;
         for (var i = first; i < args.Count; i++)
         {
             switch (args[i])
@@ -482,6 +485,14 @@ internal static class CommandLineParser
                     break;
                 case "--cpp" when action == DocAction.Site:
                     cpp = true;
+                    break;
+                case "--website" when action == DocAction.Site:
+                    if (i + 1 >= args.Count || !Uri.TryCreate(args[i + 1], UriKind.Absolute, out var site) || site.Scheme is not ("http" or "https"))
+                    {
+                        diagnostics.Error("l'option « --website » attend une adresse http:// ou https://");
+                        return null;
+                    }
+                    website = args[++i];
                     break;
                 case var option when option.StartsWith('-'):
                     diagnostics.Error($"option inconnue « {option} » pour « {label} »");
@@ -508,7 +519,7 @@ internal static class CommandLineParser
             return null;
         }
 
-        return new CommandLine(CommandKind.Doc, file, directory, Doc: action, Strict: strict, IncludePrivate: includePrivate, CppRuntime: cpp);
+        return new CommandLine(CommandKind.Doc, file, directory, Doc: action, Strict: strict, IncludePrivate: includePrivate, CppRuntime: cpp, Website: website);
     }
 
     /// <summary>Analyse <c>rgl check [fichier.rgl | -d dossier] [--all] [--strict]</c> : sans fichier ni dossier, le projet du dossier courant.</summary>

@@ -70,7 +70,7 @@ gear doubler(int x): int => x * 2;
 |---|---|
 | `rgl doc check [fichier] [--strict]` | Vérifie les commentaires du projet (jamais ceux de la std) ; `--strict` : un avertissement fait échouer |
 | `rgl doc build [fichier]` | Écrit `out/docs/api.json` et `api.xml` (les fichiers du projet) |
-| `rgl doc [-d dossier] [--private] [--cpp]` | Écrit le site statique dans `out/docs` (voir ci-dessous) ; `--private` décrit aussi ce qui n'est pas visible des autres fichiers ; `--cpp` ajoute la documentation Doxygen du runtime C++ |
+| `rgl doc [-d dossier] [--private] [--cpp] [--website url]` | Écrit le site statique dans `out/docs` (voir ci-dessous) ; `--private` décrit aussi ce qui n'est pas visible des autres fichiers ; `--cpp` ajoute la documentation Doxygen du runtime C++ ; `--website` fait rediriger `index.html` vers le site web de RGL |
 
 ### Le site de documentation
 
@@ -87,6 +87,7 @@ réécrit entièrement à chaque passage. Les liens sont relatifs : le site s'ou
 - Le Markdown (Markdig) n'accepte aucun HTML brut : tout est échappé. Un nom écrit en code qui désigne un symbole documenté devient un lien. Le code RGL des
   blocs ```` ```rgl ```` et des signatures est coloré à la génération par le lexer du compilateur.
 - Les noms qui commencent par `_` et ce qui n'est pas exporté ne sont pas décrits, sauf avec `--private`.
+- `--website <url>` (ou la variable d'environnement `RGL_WEBSITE_URL`, l'option l'emporte) : `index.html` redirige vers cette adresse `http(s)://`, l'accueil du site de documentation devient `accueil.html` et le menu reçoit un bouton « Site web » après « Runtime C++ ». Sans elle, rien ne change. La documentation publiée par la CI utilise la variable de dépôt `RGL_WEBSITE_URL` (Settings > Variables), sinon l'adresse par défaut du fichier `ci.yml`.
 - `--cpp` lance Doxygen (celui que `rgl setup` installe, ou `RGL_DOXYGEN`, ou celui du PATH) sur les en-têtes du runtime C++ et écrit `out/docs/cpp/` ; le menu du site mène à `cpp/index.html`
   et chaque page de Doxygen a un lien de retour vers l'accueil. Sans Doxygen, la commande échoue avant d'écrire quoi que ce soit.
 

@@ -246,6 +246,42 @@ public class DocSiteTests
         Assert.False(Directory.Exists(Path.Combine(directory.Path, "out", "docs")));
     }
 
+    [Fact]
+    public void Website_fait_rediriger_l_index_garde_l_accueil_et_ajoute_le_bouton_apres_le_runtime_cpp()
+    {
+        using var directory = new TempDirectory();
+        directory.File("rgl.json", "{ \"name\": \"d\", \"version\": \"0.1.0\", \"rgl\": \"A.a\" }");
+        directory.File("main.rgl", "!train |> done;");
+
+        var exit = CliRunner.Run(["doc", "-d", directory.Path, "--cpp", "--website", "https://exemple.test/rgl"], new CliContext(new StringWriter(), new StringWriter(), directory.Path, directory.Path, Doxygen: new FakeDoxygen(available: true)));
+
+        Assert.Equal(CliRunner.Success, exit);
+        var index = Read(directory, "index.html");
+        Assert.Contains("url=https://exemple.test/rgl", index);
+        Assert.Contains("location.replace(\"https://exemple.test/rgl\")", index);
+        var home = Read(directory, "accueil.html");
+        Assert.Contains("href=\"https://exemple.test/rgl\" rel=\"noopener\">Site web</a>", home);
+        Assert.True(home.IndexOf("Runtime C++</a>", StringComparison.Ordinal) < home.IndexOf(">Site web</a>", StringComparison.Ordinal));
+        Assert.Contains("href=\"accueil.html\"", home);
+        Assert.Contains("href=\"../accueil.html\">← Documentation RGL", Read(directory, "cpp/index.html"));
+    }
+
+    [Fact]
+    public void Sans_website_l_index_reste_l_accueil_et_une_adresse_invalide_est_refusee()
+    {
+        using var directory = new TempDirectory();
+        directory.File("rgl.json", "{ \"name\": \"d\", \"version\": \"0.1.0\", \"rgl\": \"A.a\" }");
+        directory.File("main.rgl", "!train |> done;");
+
+        Assert.Equal(CliRunner.Success, CliRunner.Run(["doc", "-d", directory.Path], new CliContext(new StringWriter(), new StringWriter(), directory.Path, directory.Path)));
+        Assert.DoesNotContain("Site web", Read(directory, "index.html"));
+        Assert.False(File.Exists(Path.Combine(directory.Path, "out", "docs", "accueil.html")));
+
+        var error = new StringWriter();
+        Assert.Equal(CliRunner.UsageError, CliRunner.Run(["doc", "-d", directory.Path, "--website", "pas-une-adresse"], new CliContext(new StringWriter(), error, directory.Path, directory.Path)));
+        Assert.Contains("--website", error.ToString());
+    }
+
     #endregion
 
     #region Coloration

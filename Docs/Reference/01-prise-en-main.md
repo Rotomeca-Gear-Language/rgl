@@ -11,6 +11,7 @@ séparé n'est nécessaire.
 | SDK .NET 10 | Exécute le compilateur | Installateur Microsoft ou gestionnaire de paquets |
 | Zig | Compile le C++ engendré et lie l'exécutable | `rgl setup`, ou `dotnet run fetch-tools.cs` dans `tools/` du dépôt |
 | OpenSSL (facultatif) | HTTPS, TLS | Installé par le même script sous Windows x86_64 ; ailleurs, celui du système |
+| Doxygen (facultatif) | `rgl doc --cpp` : documentation du runtime C++ | `rgl setup` (Windows et Linux x86_64) ; sinon celui du PATH ou de `RGL_DOXYGEN` |
 
 ```powershell
 dotnet build -c Release
@@ -27,6 +28,7 @@ Variables d'environnement utiles :
 | Variable | Effet |
 |---|---|
 | `RGL_ZIG` | Dossier d'un Zig déjà installé, à la place de `tools/zig` |
+| `RGL_DOXYGEN` | Chemin d'un Doxygen déjà installé (`rgl doc --cpp`) |
 | `RGL_OPENSSL_INCLUDE`, `RGL_OPENSSL_LIB` | Emplacements d'OpenSSL hors des chemins habituels |
 | `RGL_INDEX_URL` | Adresse de l'index de découverte (`rgl search`, `rgl add nom`) |
 | `NO_COLOR`, `TERM=dumb` | Coupent la couleur des diagnostics (aussi coupée quand la sortie est redirigée) |
@@ -102,6 +104,7 @@ Options de `compile` et `exec` :
 | `--explain-vectorization` | Compile en release et dit quelles boucles Clang vectorise (I003 / W069) |
 | `--count-allocations` | Le programme écrit ses allocations et copies profondes en s'arrêtant (dossier `out/<profil>-compteurs`) |
 | `--locked` | `rgl.lock` doit déjà être à jour ; il n'est jamais modifié (CI) |
+| `--old-compiler` | Pour un projet écrit pour une majeure plus ancienne : compile avec le compilateur de cette majeure, sans poser la question (voir 1.5) |
 
 Les deux profils `debug` et `release` ont chacun leur sous-dossier de sortie ; le cache ne garde que les
 fichiers intermédiaires. Un échec de Clang n'est **jamais** une erreur de l'utilisateur : c'est un bug du
@@ -124,10 +127,13 @@ transpileur, signalé comme « bug du transpileur » avec le détail dans `build
 | `rgl descriptor <en-tête> --class <C> [--name N] [-o f] [-I d]` | Écrit le squelette d'un `forge: descriptor` |
 | `rgl precast export [fichier \| -d dossier] [-o fichier]` | Exporte les precasts en JSON (`out/precasts.json`) |
 | `rgl format [chemin…] [--check]` | Formate les `.rgl` et `.forge` (le dossier courant par défaut) |
-| `rgl doc check [fichier] [--strict]` / `rgl doc build [fichier]` | Vérifie / exporte la documentation `///` (`out/docs/api.json` et `api.xml`) |
+| `rgl doc [-d dossier] [--private] [--cpp]` | Écrit le site de documentation dans `out/docs/` (pages, `api.json`, `api.xml`) ; `--cpp` y ajoute le runtime C++ par Doxygen |
+| `rgl doc check [fichier] [--strict]` / `rgl doc build [fichier]` | Vérifie les commentaires `///` / exporte seulement `api.json` et `api.xml` |
+| `rgl test [fichier.test.rgl \| -d dossier] [--filter texte]` | Lance les gears `@test` des fichiers `*.test.rgl` (chapitre 13) |
+| `rgl migrate [-d dossier]` | Met un projet écrit pour une majeure plus ancienne au niveau de ce compilateur (voir 1.5) |
 | `rgl cache --size` / `rgl cache clear` | Taille du cache / vidage |
 | `rgl lsp` | Serveur de langage (entrée et sortie standard) |
-| `rgl --version`, `rgl --help` | Version, aide |
+| `rgl --version`, `rgl --help` | Version (en lettres, `A.a-beta.1`), aide |
 
 Le cache est `%LOCALAPPDATA%\rgl` sous Windows et `~/.cache/rgl` sous Linux ; il contient le C++ engendré, les
 objets du runtime, les caches de Zig, les liaisons natives, les paquets récupérés et les gists exécutés.
@@ -153,7 +159,7 @@ W067 avertit quand il pèse 2 % du disque ou plus.
 |---|---|---|
 | `name` | texte | Nom du projet et de l'exécutable |
 | `version` | texte | Version du projet (pour un paquet : exacte, `1.2.0`) |
-| `rgl` | `"0"` | Version du langage |
+| `rgl` | `"A.a"` | Version du langage visée : majeure et mineure seulement (voir 1.5) |
 | `icon` | chemin `.ico` ou `.png` | Icône de l'exécutable (Windows) ; une icône par défaut sinon |
 | `overflow` | `"checked"` (défaut) ou `"unchecked"` ; ou `{"debug": …, "release": …}` | Débordement des entiers : arrêt, ou arrondi modulaire |
 | `recursion` | entier (200 par défaut) ou `"infinite"` | Profondeur de récursion permise ; au-delà le programme s'arrête |
@@ -184,7 +190,33 @@ Un **profil** de build :
 Le nom (minuscules, chiffres, `-`, `_`) ne doit pas être celui d'un profil fourni. On l'utilise par
 `rgl compile main.rgl --profile rapide`, et le dossier de sortie est `out/rapide`.
 
-## 1.5 Organisation d'un projet
+## 1.5 Versions du compilateur
+
+Le compilateur et le langage se versionnent en **lettres** : `A.a.N` — **majeure** en majuscule, **mineure** en minuscule, **patch** en chiffre. Après `z`,
+les mineures continuent comme les colonnes d'un tableur (`z`, `aa`, `ab`…). La première version publique est `A.a` ; la bêta fermée qui la précède
+s'appelle `A.a-beta.N` et ne promet rien.
+
+| Niveau | Ce qu'il peut faire |
+|---|---|
+| Majeure (`A`) | Supprimer ou changer le sens d'un programme valide, mais seulement pour une raison justifiée (faille, conflit de noms…) |
+| Mineure (`a`) | Ajouter, et **déprécier** (`@deprecated`, W061) : un programme valide le reste |
+| Patch (`N`) | Corriger des bugs |
+
+La clé `"rgl": "A.a"` de `rgl.json` dit pour quelle majeure et quelle mineure le projet est écrit ; elle est obligatoire (pour un paquet, `rgl publish` l'exige).
+Un compilateur accepte les projets de sa majeure dont la mineure est inférieure ou égale à la sienne ; sinon c'est **E166**.
+
+Quand un projet vise une majeure **plus ancienne** que celle du compilateur, `rgl compile` et `rgl exec` proposent : `rgl migrate` (applique les
+migrations automatiques de chaque majeure traversée, puis écrit la nouvelle clé), compiler avec le compilateur de cette majeure, ou annuler. Cet ancien
+compilateur est téléchargé depuis les releases GitHub, **vérifié par son empreinte SHA-256** (E167 sinon), rangé dans le cache et jamais retéléchargé ;
+`--old-compiler` accepte sans poser la question.
+
+Une faille de sécurité se corrige en patch quand on peut garder le comportement. Sinon une version `s-A.a.N` est publiée : elle n'est jamais installée
+sans que tu l'aies choisie, et le compilateur avertit (**W073**) tant qu'une telle version existe pour la tienne.
+
+Les fonctionnalités **instables** (Paper, HTTP, natif et descriptors, `cpp {}`, `unsafe`, XML, `soa mold` et `|S|>`, Crypto) sont hors de cette promesse : un projet
+qui les emploie reçoit **W072**, que `"unstable": true` fait taire. Les paquets gardent des versions numériques `X.Y.Z`.
+
+## 1.6 Organisation d'un projet
 
 ```text
 mon-projet/

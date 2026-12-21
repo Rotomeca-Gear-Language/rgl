@@ -46,16 +46,18 @@ internal static partial class CppRuntimeDocs
 
     /// <summary>Ajoute à chaque page de Doxygen un lien vers l'accueil du site (les pages sont à plat, directement dans <c>cpp/</c>).</summary>
     /// <param name="folder">Le dossier <c>out/docs/cpp</c>.</param>
+    /// <param name="home">Le fichier de l'accueil du site, à la racine de <c>out/docs</c>.</param>
     /// <returns>Le nombre de pages modifiées.</returns>
-    public static int LinkBack(string folder)
+    public static int LinkBack(string folder, string home = "index.html")
     {
-        const string Bar = "<div style=\"padding:.5rem 1rem;font:14px system-ui,sans-serif;background:#0f172a\"><a style=\"color:#93c5fd;text-decoration:none\" href=\"../index.html\">← Documentation RGL</a></div>";
+        var link = "href=\"../" + home + "\">← Documentation RGL";
+        var bar = "<div style=\"padding:.5rem 1rem;font:14px system-ui,sans-serif;background:#0f172a\"><a style=\"color:#93c5fd;text-decoration:none\" " + link + "</a></div>";
         var count = 0;
         foreach (var file in Directory.EnumerateFiles(folder, "*.html"))
         {
             var text = File.ReadAllText(file);
-            if (text.Contains("../index.html\">← Documentation RGL", StringComparison.Ordinal)) continue;
-            var changed = _Body().Replace(text, match => match.Value + Bar, 1);
+            if (text.Contains(link, StringComparison.Ordinal)) continue;
+            var changed = _Body().Replace(text, match => match.Value + bar, 1);
             if (changed == text) continue;
             File.WriteAllText(file, changed);
             count++;
