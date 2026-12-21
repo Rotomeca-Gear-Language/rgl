@@ -189,6 +189,24 @@ public class NativeComponentTests
         Assert.False(before.SequenceEqual(File.ReadAllBytes(objectFile)));
     }
 
+    [ZigFact]
+    public void Une_meme_unite_engendree_dans_deux_dossiers_partage_son_objet()
+    {
+        // Chaque projet engendre ses unités dans son propre dossier du cache : le chemin du fichier ne doit pas entrer dans la clé.
+        using var one = new TempDirectory();
+        using var two = new TempDirectory();
+        const string content = "int partagee() { return 41; }\n";
+        var toolchain = ZigToolchain.Locate(SharedCache)!;
+        File.WriteAllText(Path.Combine(one.Path, "unit.cpp"), content + "// " + Guid.NewGuid());
+        var text = File.ReadAllText(Path.Combine(one.Path, "unit.cpp"));
+        File.WriteAllText(Path.Combine(two.Path, "unit.cpp"), text);
+        var first = toolchain.CompileNativeUnit(Path.Combine(one.Path, "unit.cpp"), Path.Combine(one.Path, "unit.o"), BuildProfile.Debug, []);
+        Assert.True(first.Success, first.Log);
+        var second = toolchain.CompileNativeUnit(Path.Combine(two.Path, "unit.cpp"), Path.Combine(two.Path, "unit.o"), BuildProfile.Debug, []);
+        Assert.True(second.Success, second.Log);
+        Assert.Contains("réutilisée depuis le cache", second.Log);
+    }
+
     [Theory]
     [InlineData("E148")]
     public void Un_tableau_de_molds_exige_pack_a_la_frontiere(string expectedCode)

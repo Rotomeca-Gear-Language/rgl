@@ -8,6 +8,7 @@ public class StdHttpSessionLimitTests
     private const string Request = "{method: 'GET', target: '/', path: '/', query: '', headers: '', body: '', queryParameters: [:], routeParameters: [:], headerFields: [:], cookies: ";
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void La_session_vit_dans_un_cookie_signe()
     {
         var output = StdHarness.Main($$"""

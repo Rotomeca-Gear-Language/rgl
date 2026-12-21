@@ -6,6 +6,7 @@ namespace Rgl.Tests;
 public class StdNetTests
 {
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Tcp_et_udp_sur_la_boucle_locale()
     {
         var output = StdHarness.Body("""

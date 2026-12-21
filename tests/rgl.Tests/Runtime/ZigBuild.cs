@@ -167,6 +167,13 @@ internal static class ZigBuild
     }
 }
 
+/// <summary>Le dossier de cache partagé par les tests qui compilent pour de vrai : le runtime, la bibliothèque standard et les unités C++ ne sont pas recompilés à chaque test.</summary>
+public sealed class SharedTestCache
+{
+    /// <summary>Le chemin du dossier de cache.</summary>
+    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rgl-tests-cache");
+}
+
 /// <summary>Test qui a besoin de Zig : ignoré, avec la raison, si <c>tools/zig</c> n'est pas installé.</summary>
 public sealed class ZigFactAttribute : FactAttribute
 {

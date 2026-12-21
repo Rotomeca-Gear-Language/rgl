@@ -40,6 +40,7 @@ public class HttpAuthFeaturesTests
     }
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Basic_cors_et_multipart_de_bout_en_bout()
     {
         using var directory = new TempDirectory();

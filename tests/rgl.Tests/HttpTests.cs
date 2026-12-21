@@ -28,6 +28,7 @@ public class HttpTests
     }
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Une_route_RGL_repond_a_une_requete_HTTP()
     {
         // Le client HTTP lie le transport HTTPS : sous Windows, OpenSSL vient de tools/openssl ou de RGL_OPENSSL_INCLUDE/LIB.

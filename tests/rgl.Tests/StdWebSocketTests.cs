@@ -56,6 +56,7 @@ public class StdWebSocketTests
     }
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Le_client_discute_avec_un_serveur()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

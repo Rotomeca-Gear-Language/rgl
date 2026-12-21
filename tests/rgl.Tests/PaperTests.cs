@@ -288,7 +288,7 @@ public class PaperTests
     public void Render_recoit_les_parametres_et_mount_les_prend_en_valeur_fixe_ou_par_requete()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         project.File("Home.paper", ParameterPage);
         var entry = project.File("main.rgl", """
             import Home;
@@ -312,7 +312,7 @@ public class PaperTests
     public void Le_circuit_recalcule_les_parametres_depuis_sa_propre_requete()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         var port = FreePort();
         project.File("Counter.paper", ParameterPage);
         var entry = project.File("main.rgl", $$"""
@@ -480,7 +480,7 @@ public class PaperTests
     public void Layout_et_page_partagent_un_etat_et_un_clic_du_layout_ne_rafraichit_que_ses_fragments()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         var port = FreePort();
         project.File("Main.paper", LayoutMain);
         project.File("Home.paper", LayoutHome);
@@ -519,7 +519,7 @@ public class PaperTests
     public void Le_rendu_d_une_page_avec_layout_met_la_page_dans_le_slot_apres_les_load()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         project.File("Main.paper", LayoutMain);
         project.File("Home.paper", LayoutHome);
         var entry = project.File("main.rgl", """
@@ -689,7 +689,7 @@ public class PaperTests
     public void Le_rendu_d_une_page_avec_composants_utilise_les_valeurs_et_l_etat_de_la_page()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         project.File("Carte.paper", ComponentCard);
         project.File("Home.paper", ComponentHome);
         var entry = project.File("main.rgl", """
@@ -714,10 +714,11 @@ public class PaperTests
     #endregion
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Le_rendu_initial_ecrit_la_tete_et_echappe_les_scripts()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         project.File("Home.paper", """
             @rgl {
                 gear load(): void {
@@ -752,7 +753,7 @@ public class PaperTests
     public void Un_handler_change_le_titre_et_envoie_chaque_script_une_fois()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         var port = FreePort();
         project.File("Counter.paper", """
             @rgl {
@@ -806,7 +807,7 @@ public class PaperTests
     public void Une_page_importee_se_compile_et_rend_du_html_sûr()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         project.File("Home.paper", """
             @rgl { const string name: '<Tommy>'; }
             <title>@@ name @@</title><h1>@@ name @@</h1><p>@@ html('<b>RGL</b>') @@</p>
@@ -834,7 +835,7 @@ public class PaperTests
     public void Chaque_connexion_WebSocket_possede_son_propre_circuit()
     {
         using var project = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         var port = FreePort();
         project.File("Counter.paper", """
             @rgl {

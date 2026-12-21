@@ -58,6 +58,26 @@ public class MemoryLayoutTests
     }
 
     [ZigFact]
+    public void Un_enum_de_textes_a_l_alignement_de_son_rang_et_non_celui_d_un_string()
+    {
+        // L'enum s'écrit sur un octet : il doit se ranger après le ushort, pas avant comme le ferait un string.
+        var (code, output) = CppEmitterTests.CompileAndRun("""
+            enum Variante: string { plein: 'plein', vide: 'vide' }
+            mold Carte { string url; Variante variante: Variante.plein; ushort niveau: 2; }
+
+            emit run(): uint {
+                var c: new Carte {url: "u"};
+                `{c.url} {c.niveau}` -> console;
+                return 0;
+            }
+
+            !train |> run;
+            """);
+
+        Assert.Equal((0, "u 2"), (code, output));
+    }
+
+    [ZigFact]
     public void Un_mold_a_cycle_de_vie_reordonne_se_ferme_une_fois()
     {
         var (code, output) = CppEmitterTests.CompileAndRun("""

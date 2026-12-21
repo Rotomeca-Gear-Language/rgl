@@ -116,7 +116,7 @@ internal sealed partial class CppEmitter
         PrimitiveType { Kind: PrimitiveKind.Int or PrimitiveKind.UInt or PrimitiveKind.Float } => 4,
         PrimitiveType { Kind: PrimitiveKind.Short or PrimitiveKind.UShort } => 2,
         PrimitiveType { Kind: PrimitiveKind.Byte or PrimitiveKind.UByte or PrimitiveKind.Bool } => 1,
-        EnumType enumeration => _Alignment(enumeration.Symbol.Underlying),
+        EnumType enumeration => _Alignment(_EnumUnderlying(enumeration.Symbol)),
         // Un mold, un tuple ou une union a l'alignement de son membre le plus aligné ; un nullable (std::optional) et un [T;N] celui de leur élément.
         MoldType mold => mold.Symbol.Fields.Count == 0 ? 1 : mold.Symbol.Fields.Max(f => _Alignment(f.Type)),
         TupleType tuple => tuple.Elements.Max(_Alignment),

@@ -47,6 +47,7 @@ public class StdHttpAuthFormTests
     }
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Les_formulaires_urlencoded_et_multipart()
     {
         var output = StdHarness.Main("""

@@ -354,9 +354,12 @@ internal sealed class ZigToolchain : ICompilerToolchain, IWebAssemblyToolchain
                 void Text(string text) => hash.AppendData(Encoding.UTF8.GetBytes(text.Length + ":" + text));
                 Text($"native-unit|{_version}|{_target}|{profile.Key}|{typeof(ZigToolchain).Assembly.ManifestModule.ModuleVersionId}");
                 foreach (var flag in arguments.Take(arguments.Count - 4)) Text(flag);
-                foreach (var file in NativeCache.Parse(dependencies).Prepend(source).Distinct())
+                var generated = Path.GetFullPath(source);
+                foreach (var file in NativeCache.Parse(dependencies).Prepend(source).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    Text(Path.GetFullPath(file));
+                    // Le chemin du fichier engendré change d'un projet à l'autre (dossier du cache) sans changer son contenu : il ne compte pas,
+                    // sinon deux programmes qui engendrent la même unité ne la partagent jamais. Les autres fichiers gardent leur chemin.
+                    if (!string.Equals(file, generated, StringComparison.OrdinalIgnoreCase)) Text(file);
                     var content = File.ReadAllBytes(file);
                     Text(content.Length.ToString());
                     hash.AppendData(content);

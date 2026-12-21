@@ -219,8 +219,8 @@ internal sealed partial class CppEmitter
         foreach (var symbol in enums.Where(_usedEnums.Contains))
         {
             var name = $"rgl_e_{symbol.CppName}";
-            var byIndex = !(symbol.Underlying.IsInteger || symbol.Underlying == PrimitiveType.Bool) || !symbol.HasValues;
-            var underlying = byIndex && symbol.HasValues ? _IndexType(symbol.Variants.Count) : symbol.Underlying;
+            var byIndex = _EnumByIndex(symbol);
+            var underlying = _EnumUnderlying(symbol);
 
             output.Append("enum class ").Append(name).Append(" : ").Append(_Type(underlying)).Append(" {\n");
             foreach (var variant in symbol.Variants)
@@ -247,6 +247,14 @@ internal sealed partial class CppEmitter
         }
         return output.ToString();
     }
+
+    /// <summary>Vrai quand l'enum s'écrit en C++ sur le rang de ses variantes : valeurs de flottants, de textes ou de symboles, ou aucune valeur.</summary>
+    private static bool _EnumByIndex(EnumSymbol symbol) =>
+        !(symbol.Underlying.IsInteger || symbol.Underlying == PrimitiveType.Bool) || !symbol.HasValues;
+
+    /// <summary>Le type entier sur lequel l'enum est écrit en C++ (le plus petit qui numérote ses variantes quand il s'écrit sur leur rang).</summary>
+    private static PrimitiveType _EnumUnderlying(EnumSymbol symbol) =>
+        _EnumByIndex(symbol) && symbol.HasValues ? _IndexType(symbol.Variants.Count) : symbol.Underlying;
 
     /// <summary>Le plus petit type qui numérote <paramref name="count"/> variantes.</summary>
     private static PrimitiveType _IndexType(int count) => count switch

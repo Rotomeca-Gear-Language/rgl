@@ -293,8 +293,16 @@ internal sealed partial class LanguageServer
                 },
             },
             // La date de compilation distingue deux builds de même version : l'éditeur l'affiche, pour savoir quel serveur répond.
-            ["serverInfo"] = new JsonObject { ["name"] = "rgl", ["version"] = version.Split('+')[0] + " · build " + File.GetLastWriteTime(typeof(LanguageServer).Assembly.Location).ToString("yyyy-MM-dd HH:mm") },
+            ["serverInfo"] = new JsonObject { ["name"] = "rgl", ["version"] = version.Split('+')[0] + " · build " + _BuildDate() },
         };
+    }
+
+    /// <summary>La date du fichier du compilateur. Dans un exécutable en un seul fichier l'assembly n'a pas de chemin : on prend celui du processus.</summary>
+    private static string _BuildDate()
+    {
+        var file = typeof(LanguageServer).Assembly.Location;
+        if (string.IsNullOrEmpty(file)) file = Environment.ProcessPath ?? "";
+        return File.Exists(file) ? File.GetLastWriteTime(file).ToString("yyyy-MM-dd HH:mm") : "?";
     }
 
     /// <summary>Les fichiers autres que le document, où l'analyse d'un document a signalé quelque chose : à vider quand ce n'est plus vrai.</summary>

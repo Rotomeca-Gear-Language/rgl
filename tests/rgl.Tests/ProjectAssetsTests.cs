@@ -12,7 +12,7 @@ public class ProjectAssetsTests
     public void Un_build_copie_les_ressources_a_cote_de_l_executable()
     {
         using var directory = new TempDirectory();
-        using var cache = new TempDirectory();
+        var cache = new SharedTestCache();   // le cache des compilations est partagé : le runtime et la std ne sont pas recompilés à chaque test
         var entry = directory.File("main.rgl", "!train |> done;");
         directory.File("front/html/index.html", "page");
         var project = new RglProject(directory.Path, entry,

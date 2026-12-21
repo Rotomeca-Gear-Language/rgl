@@ -71,6 +71,7 @@ public class StdHttp2Tests
     }
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Le_client_parle_HTTP2_quand_le_serveur_le_propose_et_HTTP11_sinon()
     {
         if (!OpenSslAvailable) return;

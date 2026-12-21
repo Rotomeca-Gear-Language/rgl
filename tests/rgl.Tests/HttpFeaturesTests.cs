@@ -190,6 +190,7 @@ public class HttpFeaturesTests
     }
 
     [ZigFact]
+    [Trait("Smoke", "1")]
     public void Le_serveur_decode_lit_les_en_tetes_et_chaine_les_intergiciels()
     {
         using var directory = new TempDirectory();

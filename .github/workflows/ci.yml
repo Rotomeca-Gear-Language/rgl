@@ -6,13 +6,17 @@ name: ci
 #   - elle est coupée en groupes qui tournent en parallèle : « rapides » (en trois parties, rapides-1 à rapides-3, de poids
 #     voisin), « lourds » (profils de build, unsafe…) et « instables » (Paper, HTTP, réseau : hors promesse de la 1.0,
 #     un échec n'y bloque rien) ;
-#   - une demande de fusion ne lance que les « rapides » ; la suite complète tourne sur main ;
+#   - une demande de fusion ne lance que les « rapides » ; main y ajoute les « lourds » ; les « instables » tournent la nuit et à la demande ;
+#   - chaque classe instable garde un test de fumée (Trait Smoke=1), lancé avec les « rapides » : un composant cassé se voit tout de suite ;
 #   - les compilations des tests (runtime, bibliothèque standard) sont gardées en cache d'un passage à l'autre.
 
 on:
   pull_request:
   push:
     branches: [main]
+  # Les tests des modules instables (HTTP, réseau, Paper) tournent chaque nuit, pas à chaque push.
+  schedule:
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 # Une demande de fusion ne peut ni publier ni écrire : lecture seule.
@@ -73,6 +77,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo 'groups=["rapides-1","rapides-2","rapides-3"]' >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            echo 'groups=["rapides-1","rapides-2","rapides-3","lourds"]' >> "$GITHUB_OUTPUT"
           else
             echo 'groups=["rapides-1","rapides-2","rapides-3","lourds","instables"]' >> "$GITHUB_OUTPUT"
           fi
@@ -174,6 +180,8 @@ jobs:
           else
             # rapides-3 : tout ce que les autres groupes ne nomment pas.
             for c in $HEAVY_TEST_CLASSES $UNSTABLE_TEST_CLASSES $SHARD_1_CLASSES $SHARD_2_CLASSES; do filter="${filter:+$filter&}FullyQualifiedName!~.$c."; done
+            # ... plus les tests de fumée des classes instables (un par composant).
+            filter="($filter)|Smoke=1"
           fi
           echo "Filtre : $filter"
           echo "filter=$filter" >> "$GITHUB_OUTPUT"
