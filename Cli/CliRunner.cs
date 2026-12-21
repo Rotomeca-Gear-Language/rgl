@@ -7,6 +7,7 @@ using Rgl.Diagnostics;
 using Rgl.Lsp;
 using Rgl.Project;
 using Rgl.Project.Packages;
+using Rgl.Project.Toolchains;
 
 namespace Rgl.Cli;
 
@@ -23,9 +24,14 @@ namespace Rgl.Cli;
 /// <param name="Git">Le <c>git</c> de <c>rgl publish</c> ; <see langword="null"/> pour celui du système. Les tests y mettent un faux.</param>
 /// <param name="Index">D'où vient l'index de découverte ; <see langword="null"/> pour celui publié sur Internet.</param>
 /// <param name="Gists">D'où viennent les gists de <c>rgl run</c> ; <see langword="null"/> pour GitHub.</param>
+/// <param name="Compiler">La version de ce compilateur ; <see langword="null"/> pour la vraie (<see cref="RglVersion.Current"/>). Les tests y mettent une autre majeure.</param>
+/// <param name="OldCompilers">D'où viennent les anciens compilateurs ; <see langword="null"/> pour les releases GitHub.</param>
+/// <param name="Launcher">Lance un ancien compilateur ; <see langword="null"/> pour un vrai processus.</param>
+/// <param name="Ask">Pose une question à l'utilisateur et rend sa réponse ; <see langword="null"/> sans terminal interactif.</param>
 /// <param name="DiskSize">La taille du disque du cache, en octets, qui remplace celle que le système donne ; sert aux tests de l'avertissement du cache.</param>
 internal sealed record CliContext(TextWriter Out, TextWriter Error, string WorkingDirectory, string CacheRoot, bool Color = false, ICompilerToolchain? Toolchain = null,
-    Stream? Input = null, Stream? Output = null, long? DiskSize = null, IPackageSource? Packages = null, IGitRunner? Git = null, IIndexSource? Index = null, IGistSource? Gists = null);
+    Stream? Input = null, Stream? Output = null, long? DiskSize = null, IPackageSource? Packages = null, IGitRunner? Git = null, IIndexSource? Index = null, IGistSource? Gists = null,
+    RglVersion? Compiler = null, IToolchainSource? OldCompilers = null, ICompilerLauncher? Launcher = null, Func<string, string?>? Ask = null);
 
 /// <summary>Exécute une commande <c>rgl</c> et renvoie le code de sortie du processus.</summary>
 internal static class CliRunner
@@ -59,6 +65,7 @@ internal static class CliRunner
           search [terme]            Cherche un paquet ou un script dans l'index de découverte
           run <script> [-- args]    Compile puis exécute un script de l'index (un gist figé à une révision)
           index build [dossier]     Construit index.json depuis packages/*.json et scripts/*.json (pour le dépôt d'index)
+          migrate [-d dossier]      Met un projet écrit pour une majeure plus ancienne au niveau de ce compilateur
           check [fichier.rgl]       Bilan de l'intégration C++ du projet : ce que les liaisons des
                                     bibliothèques C n'ont pas converti, et que le code utilise (E019)
           descriptor <en-tête> --class <Classe>
@@ -77,6 +84,8 @@ internal static class CliRunner
           --explain-optimizations   S'arrête après la transpilation et dit quelles optimisations ont été faites, ou refusées et pourquoi
           --timings                 Écrit le temps de chaque phase du build (lecture, liaison, C++, runtime, programme, liens)
           --count-allocations       Le programme écrit, en s'arrêtant, ses allocations et ses copies profondes (dossier out/<profil>-compteurs)
+          --old-compiler            Si le projet est écrit pour une majeure plus ancienne, le compile avec le compilateur de cette majeure
+                                    (récupéré sur les releases, empreinte SHA-256 vérifiée) sans poser la question
           --locked                  rgl.lock doit déjà être à jour avec les dépendances : il n'est jamais modifié (pour la CI)
           --explain-vectorization   Compile en release et dit quelles boucles Clang vectorise, et pourquoi pas les autres
           --debug                   Build de debug (le profil par défaut)
@@ -125,12 +134,19 @@ internal static class CliRunner
             return UsageError;
         }
 
+        if (commandLine.Command is CommandKind.Compile or CommandKind.Exec && VersionGate.Check(args, commandLine, context, diagnostics) is { } gated)
+        {
+            Report(diagnostics, context);
+            return gated;
+        }
+
         var exitCode = commandLine.Command switch
         {
             CommandKind.Help => PrintUsage(context),
             CommandKind.Version => PrintVersion(context),
             CommandKind.Init => Init(commandLine, context, diagnostics),
             CommandKind.Check => CheckCommand.Run(commandLine, context, diagnostics),
+            CommandKind.Migrate => MigrateCommand.Run(commandLine, context, diagnostics),
             CommandKind.Cache => CacheCommand.Run(commandLine, context, diagnostics),
             CommandKind.Descriptor => DescriptorCommand.Run(commandLine, context, diagnostics),
             CommandKind.Doc => DocCommand.Run(commandLine, context, diagnostics),

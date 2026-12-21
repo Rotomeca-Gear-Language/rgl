@@ -12,7 +12,12 @@ if (launchedByClick) args = ["setup"];
 
 var cacheRoot = Cache.DefaultRoot();
 var exitCode = CliRunner.Run(args, new CliContext(Console.Out, Console.Error, Environment.CurrentDirectory, cacheRoot, TerminalColors.Enable(), ZigToolchain.Locate(cacheRoot),
-    Console.OpenStandardInput(), Console.OpenStandardOutput()));
+    Console.OpenStandardInput(), Console.OpenStandardOutput(),
+    Ask: Console.IsInputRedirected ? null : question =>
+    {
+        Console.Out.Write(question);
+        return Console.ReadLine();
+    }));
 
 if (launchedByClick)
 {

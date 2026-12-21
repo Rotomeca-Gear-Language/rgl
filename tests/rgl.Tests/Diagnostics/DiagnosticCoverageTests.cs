@@ -194,6 +194,7 @@ public class DiagnosticCoverageTests(ITestOutputHelper output)
         Add("E164", new PackageIndexTests().Run_d_un_nom_qui_n_est_pas_un_script_de_l_index_est_E164);
         Add("E165", new NativeSettingsTests().Un_reglage_invalide_est_E165);
         Add("E166", new RglVersionTests().Un_projet_qui_demande_une_version_plus_recente_est_refuse);
+        Add("E167", new OldCompilerTests().Une_empreinte_qui_ne_correspond_pas_est_E167_et_rien_n_est_installe);
         Add("W071", new NativeSettingsTests().Une_liaison_dynamique_d_un_descriptor_avertit_W071);
     }
 }

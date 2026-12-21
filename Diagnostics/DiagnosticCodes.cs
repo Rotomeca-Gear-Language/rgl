@@ -512,6 +512,9 @@ internal static class DiagnosticCodes
     /// <summary>E166 : la clé <c>rgl</c> d'un projet ou d'un paquet est illisible, plus récente que ce compilateur ou d'une autre majeure.</summary>
     public const string LanguageVersion = "E166";
 
+    /// <summary>E167 : l'ancien compilateur demandé par un projet n'a pas pu être récupéré, vérifié ou installé.</summary>
+    public const string OldCompiler = "E167";
+
     /// <summary>W071 : <c>link: dynamic</c> dans un fichier <c>forge: descriptor</c> : l'interface binaire du C++ n'est pas garantie entre deux compilateurs.</summary>
     public const string DynamicCppLink = "W071";
 
