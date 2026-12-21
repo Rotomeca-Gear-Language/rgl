@@ -4,10 +4,11 @@
 // (les clés triées, et les valeurs dans le même ordre), contigus en mémoire : plus favorable au cache
 // qu'une table de hachage, et alloués par l'allocateur du runtime comme tous les tableaux (ceux d'un pool ou
 // d'une arène, quand il y en a un). Les clés ajoutées par add attendent dans un petit tampon, trié lui aussi, que le dictionnaire verse
-// d'un coup dans les tableaux principaux quand il dépasse la racine de leur taille (ou avant une lecture qui a besoin de tout l'ordre :
-// parcours, comparaison, clés, valeurs) : construire un dictionnaire par n ajouts coûte environ n·√n, et non n². Une lecture
-// d'une clé cherche dans les deux. Une lecture qui verse le tampon modifie le dictionnaire : un dictionnaire n'est donc lu que par un
-// thread à la fois (les tâches reçoivent des copies). On y ajoute une clé nouvelle (add) ; on n'en retire aucune. La valeur d'une
+// d'un coup dans les tableaux principaux quand il dépasse la racine de leur taille (seul add le fait, ou la copie de put) : construire un
+// dictionnaire par n ajouts coûte environ n·√n, et non n². Une lecture d'une clé cherche dans les deux ; une lecture qui a besoin de tout
+// l'ordre (parcours, comparaison, clés, valeurs) fusionne les deux suites au passage, sans rien modifier. **Aucune lecture ne modifie donc
+// le dictionnaire** : une référence rendue par at reste valable jusqu'au prochain add (comme pour un tableau), et plusieurs threads
+// peuvent le lire à la fois. On y ajoute une clé nouvelle (add) ; on n'en retire aucune. La valeur d'une
 // clé présente ne se remplace que par une variable mut (accès non const). Lire une clé absente arrête le
 // programme (at), comme un index hors limites ; dans un guard, le code généré teste contains et fait échouer
 // le guard.
@@ -131,26 +132,30 @@ class dictionary {
     // Les clés puis les valeurs, dans l'ordre des clés, rangées dans un tableau RGL (Out : array<K>, soa_array<…>…).
     template <class Out>
     Out keys() const {
-        _flush();
         Out result;
-        result.reserve(_keys.size());
-        for (std::size_t i = 0; i < _keys.size(); ++i) result.push(_keys[i]);
+        result.reserve(size());
+        for (const auto& [key, value] : *this) {
+            (void)value;
+            result.push(key);
+        }
         return result;
     }
 
     template <class Out>
     Out values() const {
-        _flush();
         Out result;
-        result.reserve(_values.size());
-        for (std::size_t i = 0; i < _values.size(); ++i) result.push(_values[i]);
+        result.reserve(size());
+        for (const auto& [key, value] : *this) {
+            (void)key;
+            result.push(value);
+        }
         return result;
     }
 
     // Une copie où la clé vaut value (ajoutée ou remplacée).
     dictionary put(K key, V value) const {
         dictionary result = *this;
-        result._flush();
+        result._flush();   // sur la copie seulement : elle seule est modifiée
         const std::size_t at = _lower_bound(result._keys, key);
         if (at < result._keys.size() && !detail::key_less{}(key, result._keys[at])) result._values[at] = static_cast<V&&>(value);
         else _insert(result._keys, result._values, at, static_cast<K&&>(key), static_cast<V&&>(value));
@@ -159,57 +164,68 @@ class dictionary {
 
     // Une copie sans la clé donnée.
     dictionary without(const K& key) const {
-        _flush();
         dictionary result;
-        result._keys.reserve(_keys.size());
-        result._values.reserve(_values.size());
-        for (std::size_t i = 0; i < _keys.size(); ++i) {
-            if (detail::key_less{}(_keys[i], key) || detail::key_less{}(key, _keys[i])) {
-                result._keys.push(_keys[i]);
-                result._values.push(_values[i]);
+        result._keys.reserve(size());
+        result._values.reserve(size());
+        for (const auto& [current, value] : *this) {
+            if (detail::key_less{}(current, key) || detail::key_less{}(key, current)) {
+                result._keys.push(current);
+                result._values.push(value);
             }
         }
         return result;
     }
 
     // Les paires, rangées par clé : chaque pas rend (clé, valeur) par référence, qu'une liaison `const auto& [clé, valeur]` lit.
+    // Le parcours fusionne les tableaux principaux et le tampon : deux curseurs, la plus petite des deux clés d'abord, sans rien allouer ni modifier.
     class const_iterator {
        public:
-        const_iterator(const dictionary* owner, std::size_t index) noexcept : owner_(owner), index_(index) {}
-        std::pair<const K&, const V&> operator*() const noexcept { return {owner_->_keys[index_], owner_->_values[index_]}; }
+        const_iterator(const dictionary* owner, std::size_t main_index, std::size_t pending_index) noexcept
+            : owner_(owner), main_(main_index), pending_(pending_index) {}
+        std::pair<const K&, const V&> operator*() const noexcept {
+            if (_from_pending()) return {owner_->_pending_keys[pending_], owner_->_pending_values[pending_]};
+            return {owner_->_keys[main_], owner_->_values[main_]};
+        }
         const_iterator& operator++() noexcept {
-            ++index_;
+            if (_from_pending()) ++pending_;
+            else ++main_;
             return *this;
         }
-        bool operator==(const const_iterator& other) const noexcept { return index_ == other.index_; }
+        bool operator==(const const_iterator& other) const noexcept { return main_ == other.main_ && pending_ == other.pending_; }
 
        private:
+        // La paire suivante vient du tampon quand les tableaux principaux sont épuisés, ou que sa clé est avant la leur.
+        bool _from_pending() const noexcept {
+            if (pending_ >= owner_->_pending_keys.size()) return false;
+            if (main_ >= owner_->_keys.size()) return true;
+            return detail::key_less{}(owner_->_pending_keys[pending_], owner_->_keys[main_]);
+        }
+
         const dictionary* owner_;
-        std::size_t index_;
+        std::size_t main_;
+        std::size_t pending_;
     };
 
-    const_iterator begin() const noexcept {
-        _flush();
-        return const_iterator(this, 0);
-    }
-    const_iterator end() const noexcept { return const_iterator(this, size()); }
+    const_iterator begin() const noexcept { return const_iterator(this, 0, 0); }
+    const_iterator end() const noexcept { return const_iterator(this, _keys.size(), _pending_keys.size()); }
 
     friend bool operator==(const dictionary& left, const dictionary& right) noexcept {
         if (left.size() != right.size()) return false;
-        left._flush();
-        right._flush();
-        for (std::size_t i = 0; i < left._keys.size(); ++i) {
-            if (!(left._keys[i] == right._keys[i]) || !(left._values[i] == right._values[i])) return false;
+        auto other = right.begin();
+        for (auto current = left.begin(); !(current == left.end()); ++current, ++other) {
+            const auto [left_key, left_value] = *current;
+            const auto [right_key, right_value] = *other;
+            if (!(left_key == right_key) || !(left_value == right_value)) return false;
         }
         return true;
     }
 
    private:
-    // Les paires versées, rangées par clé, et le petit tampon des ajouts récents, rangé lui aussi. Versé par une lecture const : mutable.
-    mutable array<K> _keys;
-    mutable array<V> _values;
-    mutable array<K> _pending_keys;
-    mutable array<V> _pending_values;
+    // Les paires versées, rangées par clé, et le petit tampon des ajouts récents, rangé lui aussi. Seuls add et la copie de put les modifient.
+    array<K> _keys;
+    array<V> _values;
+    array<K> _pending_keys;
+    array<V> _pending_values;
 
     // Le rang de la première clé de keys qui n'est pas avant key (keys.size() si toutes le sont).
     static std::size_t _lower_bound(const array<K>& keys, const K& key) noexcept {
@@ -243,7 +259,7 @@ class dictionary {
     }
 
     // Verse le tampon dans les tableaux principaux : une fusion de deux suites rangées, dans de nouveaux tableaux du même allocateur.
-    void _flush() const {
+    void _flush() {
         if (_pending_keys.size() == 0) return;
         const std::size_t main_size = _keys.size();
         const std::size_t pending_size = _pending_keys.size();
