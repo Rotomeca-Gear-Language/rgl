@@ -81,6 +81,7 @@ internal static class KeywordDocumentation
         ["before"] = "`@before(contrôle)` : avant le corps du gear, `contrôle` (une fonction qui reçoit les paramètres du gear et rend `R?`) est appelée ; une réponse non nulle est renvoyée à la place du corps, `null` laisse le gear s'exécuter.",
         ["tap"] = "`@tap(…)` : un effet de bord attaché à un gear (journal, trace), avant (`before`) ou après lui, sans changer sa valeur.",
         ["deprecated"] = "`@deprecated(\"message\")` : chaque appel du gear avertit (W061) avec ce message.",
+        ["test"] = "`@test` : un test unitaire (gear sans paramètre qui renvoie void) d'un fichier `*.test.rgl` ; `rgl test` le lance seul, son échec est celui d'une assertion de `std/Test`.",
         ["sync"] = "`@sync` : le gear attend lui-même les opérations asynchrones qu'il lance.",
         ["fire"] = "`@fire` : gear void lancé en coroutine détachée, sans attendre son résultat.",
         ["trusted"] = "Contrat explicite de confiance : interface sûre autour de cpp/unsafe ; pure reste vérifié en RGL et attesté pour la partie native. Soumis à no-trust et cpp-trust.",

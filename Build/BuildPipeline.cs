@@ -52,7 +52,8 @@ internal static class BuildPipeline
     /// <param name="packages">D'où viennent les archives des paquets ; Internet sans valeur.</param>
     /// <param name="lockedPackages">Vrai (<c>--locked</c>) : <c>rgl.lock</c> n'est pas modifié, et doit être à jour.</param>
     /// <param name="timings">Reçoit le temps de chaque phase (<c>--timings</c>) ; <see langword="null"/> pour ne rien mesurer.</param>
-    public static BuildResult? Run(RglProject project, string cacheRoot, BuildOutput output, BuildProfile profile, ICompilerToolchain? toolchain, DiagnosticBag diagnostics, IPackageSource? packages = null, bool lockedPackages = false, PhaseTimings? timings = null)
+    /// <param name="entrySource">Le texte du fichier d'entrée à la place de celui du disque (<c>rgl test</c> y ajoute son train) ; <see langword="null"/> pour le lire.</param>
+    public static BuildResult? Run(RglProject project, string cacheRoot, BuildOutput output, BuildProfile profile, ICompilerToolchain? toolchain, DiagnosticBag diagnostics, IPackageSource? packages = null, bool lockedPackages = false, PhaseTimings? timings = null, SourceText? entrySource = null)
     {
         timings ??= new PhaseTimings();
         var assets = ProjectAssets.Resolve(project, diagnostics);
@@ -65,7 +66,7 @@ internal static class BuildPipeline
         var cppDirectory = Path.Combine(projectDirectory, "cpp");
         Directory.CreateDirectory(cppDirectory);
 
-        var source = SourceText.FromPath(project.EntryFile, diagnostics);
+        var source = entrySource ?? SourceText.FromPath(project.EntryFile, diagnostics);
         if (source is null) return null;
 
         // Le fichier d'entrée et les fichiers qu'il importe, lus et analysés : le binder ne reçoit que des arbres complets.

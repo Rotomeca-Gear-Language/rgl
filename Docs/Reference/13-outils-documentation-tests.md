@@ -105,6 +105,43 @@ Un échec écrit un rapport avec la position de l'appel sur la sortie d'erreur e
 un test réussi sort avec 0. Les fichiers `nom.test.rgl` sont reconnus par l'explorateur de tests de l'extension et
 ne sont jamais le fichier d'entrée d'un dossier ; leurs imports se résolvent depuis la racine du projet.
 
+### `@test` et `rgl test`
+
+Un fichier `nom.test.rgl` à la racine du projet contient des gears `@test` : un test est un gear sans paramètre qui renvoie `void`, ni `pure`, ni
+générique, ni asynchrone (E168 sinon). Le fichier n'écrit pas de train : `rgl test` le fournit.
+
+```rgl
+import Maths only {add};
+use <Test> only {assertEqual, assertTrue};
+
+@test
+gear additionne_deux_entiers(): void {
+    assertEqual(3, add(1, 2));
+}
+
+@test
+gear zero_est_neutre(): void {
+    assertTrue(add(0, 7) eq 7, 'zéro doit être neutre');
+}
+```
+
+`rgl test [fichier.test.rgl | -d dossier] [--filter texte] [--release]` compile chaque fichier de test, lance chaque test dans son propre processus (un
+échec n'arrête donc pas les autres, ni ne partage d'état avec eux) et écrit le rapport :
+
+```text
+Maths.test.rgl
+  ✓ additionne_deux_entiers (54 ms)
+  ✗ zero_est_neutre (8 ms, code 1)
+      ÉCHEC (Maths.test.rgl:11:5) : attendu 7, reçu 0 - zéro doit être neutre
+
+2 test(s) : 1 réussi(s), 1 échoué(s).
+```
+
+Le code de sortie de la commande est 1 s'il reste un test échoué ou un fichier qui ne compile pas. `--filter` ne lance que les tests dont le nom contient
+le texte (sans casse). Un test qui dépasse deux minutes est arrêté. `@test` n'a aucun effet en dehors de `rgl test`.
+
+Le module `Test` permet aussi d'écrire un programme de test seul, avec `test(nom, () => { … })` :
+
 <!-- test: run -->
 ```rgl
 use <Test> only {assertEqual, assertTrue, test};

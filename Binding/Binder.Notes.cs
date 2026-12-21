@@ -175,6 +175,12 @@ internal sealed partial class Binder
                     _Error(annotation.Span, DiagnosticCodes.InvalidAnnotation, $"@{((OtherAnnotation)annotation).Name.Name} se pose sur un gear, guard ou emit", "pas une fonction",
                         "elle règle le débordement des entiers dans le corps du gear");
                     break;
+                case OtherAnnotation { Name.Name: "test" } when isGear:
+                    _CheckTestAnnotation((GearDeclaration)statement, annotation);
+                    break;
+                case OtherAnnotation { Name.Name: "test" }:
+                    _Error(annotation.Span, DiagnosticCodes.InvalidTest, "@test se pose sur un gear", "pas une fonction", "un test est un gear sans paramètre qui renvoie void");
+                    break;
                 case OtherAnnotation other:
                     _Unsupported(other.Span, $"l'annotation @{other.Name.Name}");
                     break;
@@ -251,5 +257,22 @@ internal sealed partial class Binder
         return tap.Target is not null
             ? _BindStatement(new WriteStatement(tap.Span, tap.Value, tap.Target, tap.Path))
             : _BindStatement(new ExpressionStatement(tap.Span, tap.Value));
+    }
+
+    /// <summary>
+    /// Un <c>@test</c> se pose sur un gear ordinaire sans paramètre qui renvoie <c>void</c> : <c>rgl test</c> l'appelle, et son échec est celui d'une
+    /// assertion (qui arrête le programme). Il n'a aucun effet ailleurs que dans <c>rgl test</c>.
+    /// </summary>
+    private void _CheckTestAnnotation(GearDeclaration gear, IAnnotation annotation)
+    {
+        string? problem = gear.Keyword != TokenKind.GearKeyword ? "un test est un gear, pas un guard ni un emit"
+            : gear.IsPure ? "un test a des effets (il écrit son échec) : il ne peut pas être pure"
+            : gear.Parameters.Count > 0 ? "un test n'a pas de paramètre"
+            : gear.TypeParameters is not null ? "un test n'est pas générique"
+            : gear.ReturnType is not AST.Types.PrimitiveType { Keyword: TokenKind.VoidKeyword } ? "un test renvoie void"
+            : gear.Notes!.Annotations.OfType<OtherAnnotation>().Any(a => a.Name.Name is "async" or "fire" or "sync" or "task") ? "un test n'est pas asynchrone"
+            : null;
+        if (problem is not null)
+            _Error(annotation.Span, DiagnosticCodes.InvalidTest, problem, "@test mal posé", "écris par exemple : @test gear additionne(): void { assertEqual(3, add(1, 2)); }");
     }
 }

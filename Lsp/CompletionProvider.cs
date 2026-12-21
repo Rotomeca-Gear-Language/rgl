@@ -148,6 +148,7 @@ internal static partial class CompletionProvider
             ("fire", "fire", "coroutine détachée"),
             ("task", "task", "exécuté sur le pool de threads"),
             ("trusted", "trusted", "frontière native de confiance"),
+            ("test", "test", "test unitaire, lancé par rgl test"),
         ];
         var items = builtIn.Select(a => new CompletionItem(a.Name, CompletionKind.Keyword, a.Detail, null, "1_" + a.Name, null, null, a.Insert)).ToList();
         foreach (var annotation in document.AnnotationSymbols())

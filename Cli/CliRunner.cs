@@ -74,6 +74,7 @@ internal static class CliRunner
                                     Écrit le squelette d'un fichier forge: descriptor pour une classe C++
           cache --size              Taille du cache de RGL (Ko, Mo ou Go)
           cache clear               Vide le cache de RGL (tout se recalcule au build suivant)
+          test [fichier | -d dossier] Lance les gears @test des fichiers *.test.rgl (--filter texte)
           doc [-d dossier]          Écrit le site de documentation (out/docs : index.html, api/, api.json, api.xml)
           doc build <fichier.rgl>   Écrit la référence de l'API (out/docs/api.json et api.xml)
           doc check <fichier.rgl>   Vérifie les commentaires de documentation (///)
@@ -161,6 +162,7 @@ internal static class CliRunner
             CommandKind.Cache => CacheCommand.Run(commandLine, context, diagnostics),
             CommandKind.Descriptor => DescriptorCommand.Run(commandLine, context, diagnostics),
             CommandKind.Doc => DocCommand.Run(commandLine, context, diagnostics),
+            CommandKind.Test => TestCommand.Run(commandLine, context),
             CommandKind.Format => FormatCommand.Run(commandLine, context, diagnostics),
             CommandKind.Precast => PrecastCommand.Run(commandLine, context, diagnostics),
             CommandKind.Setup => SetupCommand.Run(commandLine, context, diagnostics),
@@ -269,7 +271,7 @@ internal static class CliRunner
     /// manifeste ; un nom inconnu est une erreur, le build est alors annulé avec le profil par défaut). Sans option : <c>debug</c>, et <c>release</c>
     /// pour <c>--explain-vectorization</c>, qui n'a de sens qu'optimisé.
     /// </summary>
-    private static BuildProfile _ResolveProfile(CommandLine commandLine, ProjectManifest? manifest, DiagnosticBag diagnostics)
+    internal static BuildProfile _ResolveProfile(CommandLine commandLine, ProjectManifest? manifest, DiagnosticBag diagnostics)
     {
         if (commandLine.Profile is not { } name) return commandLine.ExplainVectorization ? BuildProfile.Release : BuildProfile.Debug;
         if (BuildProfile.BuiltIn(name) is { } builtIn) return builtIn;
@@ -305,6 +307,6 @@ internal static class CliRunner
     }
 
     /// <summary>Écrit les diagnostics accumulés sur la sortie d'erreur, avec extrait du source et couleurs.</summary>
-    private static void Report(DiagnosticBag diagnostics, CliContext context) =>
+    internal static void Report(DiagnosticBag diagnostics, CliContext context) =>
         new DiagnosticRenderer(context.WorkingDirectory, context.Color).Write(context.Error, diagnostics.Items);
 }

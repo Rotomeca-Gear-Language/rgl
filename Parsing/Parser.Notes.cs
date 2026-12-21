@@ -66,7 +66,7 @@ internal sealed partial class Parser
         return new DeclarationNotes(first.Span.Union(_previous!.Span), annotations, metadata);
     }
 
-    private static readonly string[] _annotationNames = ["deprecated", "tap", "before", "async", "sync", "fire", "task", "trusted", "trust", "checked", "unchecked"];
+    private static readonly string[] _annotationNames = ["deprecated", "tap", "before", "async", "sync", "fire", "task", "trusted", "trust", "checked", "unchecked", "test"];
 
     /// <summary>
     /// Les annotations écrites devant un champ de mold ou une variante d'enum : seule <c>@deprecated</c> s'y pose (E125 pour une autre).
@@ -117,7 +117,7 @@ internal sealed partial class Parser
             case "before":
                 return _ParseBefore(at);
 
-            case "async" or "sync" or "fire" or "task" or "checked" or "unchecked":
+            case "async" or "sync" or "fire" or "task" or "checked" or "unchecked" or "test":
                 _SkipAnnotationArguments();
                 return new OtherAnnotation(at.Span.Union(_previous!.Span), name);
 

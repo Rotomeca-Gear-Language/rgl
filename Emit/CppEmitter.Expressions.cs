@@ -199,7 +199,7 @@ internal sealed partial class CppEmitter
             _usesStatementExpressions = true;
             var block = new StringBuilder("({ ");
             var named = new Dictionary<IrExpression, string>(ReferenceEqualityComparer.Instance);
-            var children = IrEffects.Children(expression).ToArray();
+            var children = IrEffects.Children(expression).Where(child => child is not IrOmittedArgument).ToArray();
             for (var i = 0; i < children.Length; ++i)
             {
                 var name = $"rgl_t{++_temporaryCount}";
@@ -209,9 +209,9 @@ internal sealed partial class CppEmitter
             return block.Append(_Render(expression, child => named[child])).Append("; })").ToString();
         }
 
-        var body = new StringBuilder($"[&]() -> {_Type(expression.Type)} {{ ");
+        var body = new StringBuilder($"[&]() -> {(expression.Type == PrimitiveType.Void ? "void" : _Type(expression.Type))} {{ ");
         var temporaries = new Dictionary<IrExpression, string>(ReferenceEqualityComparer.Instance);
-        var all = IrEffects.Children(expression).ToArray();
+        var all = IrEffects.Children(expression).Where(child => child is not IrOmittedArgument).ToArray();
         for (var i = 0; i < all.Length; ++i)
         {
             var name = $"rgl_t{++_temporaryCount}";

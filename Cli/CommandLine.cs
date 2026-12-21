@@ -56,6 +56,9 @@ internal enum CommandKind
     /// <summary><c>rgl migrate [-d dossier]</c> : met un projet écrit pour une majeure plus ancienne au niveau de ce compilateur.</summary>
     Migrate,
 
+    /// <summary><c>rgl test [fichier | -d dossier] [--filter texte]</c> : compile et lance les gears <c>@test</c> des fichiers <c>*.test.rgl</c>.</summary>
+    Test,
+
     /// <summary><c>rgl setup</c> : installe Zig (et OpenSSL) à côté de l'exécutable et propose de l'ajouter au PATH.</summary>
     Setup,
 }
@@ -118,6 +121,7 @@ internal enum DocAction
 /// <param name="EmitAsm">Arrêt après la production de l'assembleur du C++ généré (<c>--emit-asm</c>).</param>
 /// <param name="Doc">L'action de <c>rgl doc</c>.</param>
 /// <param name="IncludePrivate">Avec <c>rgl doc --private</c> : le site décrit aussi ce qu'un autre fichier ne peut pas voir.</param>
+/// <param name="Filter">Avec <c>rgl test --filter texte</c> : ne lance que les tests dont le nom contient ce texte.</param>
 /// <param name="CppRuntime">Avec <c>rgl doc --cpp</c> : documente aussi le runtime C++ par Doxygen et relie les deux sites.</param>
 /// <param name="Strict">Avec <c>rgl doc check --strict</c> : un avertissement de documentation fait échouer la commande ; avec <c>rgl check --strict</c> : un symbole natif utilisé et non converti.</param>
 /// <param name="Cache">L'action de <c>rgl cache</c>.</param>
@@ -148,6 +152,7 @@ internal sealed record CommandLine(
     DocAction Doc = DocAction.Check,
     bool Strict = false,
     bool IncludePrivate = false,
+    string? Filter = null,
     bool CppRuntime = false,
     CacheAction Cache = CacheAction.Size,
     bool All = false,
@@ -219,6 +224,8 @@ internal static class CommandLineParser
                 return ParseBuild(CommandKind.Exec, args, diagnostics);
             case "doc":
                 return ParseDoc(args, diagnostics);
+            case "test":
+                return ParseTest(args, diagnostics);
             case "format":
                 return ParseFormat(args, diagnostics);
             case "precast":
@@ -775,5 +782,65 @@ internal static class CommandLineParser
         }
 
         return new CommandLine(command, file, directory, emitCpp, programArgs, release, emitAsm, ExplainVectorization: explainVectorization, Profile: profileName, CountAllocations: countAllocations, Timings: timings, ExplainOptimizations: explainOptimizations, Locked: locked, OldCompiler: oldCompiler);
+    }
+
+    /// <summary>
+    /// Analyse <c>rgl test [fichier.test.rgl | -d dossier] [--filter texte] [--release | --debug | --profile nom]</c> : sans fichier ni dossier, le dossier courant.
+    /// </summary>
+    private static CommandLine? ParseTest(IReadOnlyList<string> args, DiagnosticBag diagnostics)
+    {
+        string? file = null, directory = null, filter = null, profile = null;
+        var release = false;
+        var ok = true;
+        for (var i = 1; i < args.Count; i++)
+        {
+            switch (args[i])
+            {
+                case "-d" or "--filter" or "--profile":
+                    if (i + 1 >= args.Count)
+                    {
+                        diagnostics.Error($"l'option « {args[i]} » attend une valeur");
+                        return null;
+                    }
+                    var value = args[i + 1];
+                    switch (args[i])
+                    {
+                        case "-d": directory = value; break;
+                        case "--filter": filter = value; break;
+                        default: if (!_ChooseProfile(ref profile, value, diagnostics)) ok = false; break;
+                    }
+                    i++;
+                    break;
+                case "--release":
+                    release = true;
+                    if (!_ChooseProfile(ref profile, "release", diagnostics)) ok = false;
+                    break;
+                case "--release=size":
+                    if (!_ChooseProfile(ref profile, "size", diagnostics)) ok = false;
+                    break;
+                case "--debug":
+                    if (!_ChooseProfile(ref profile, "debug", diagnostics)) ok = false;
+                    break;
+                case var option when option.StartsWith('-'):
+                    diagnostics.Error($"option inconnue « {option} » pour « rgl test »");
+                    ok = false;
+                    break;
+                default:
+                    if (file is not null)
+                    {
+                        diagnostics.Error($"un seul fichier de test est attendu (reçu « {file} » puis « {args[i]} »)");
+                        ok = false;
+                    }
+                    else file = args[i];
+                    break;
+            }
+        }
+        if (!ok) return null;
+        if (file is not null && directory is not null)
+        {
+            diagnostics.Error("donner un fichier ou « -d <dossier> », pas les deux");
+            return null;
+        }
+        return new CommandLine(CommandKind.Test, file, file is null ? directory ?? "." : null, Release: release, Profile: profile, Filter: filter);
     }
 }

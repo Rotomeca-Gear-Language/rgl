@@ -610,4 +610,7 @@ internal static class DiagnosticCodes
 
     /// <summary>Une optimisation du compilateur est écartée, avec la raison (<c>--explain-optimizations</c>).</summary>
     public const string OptimizationRefused = "W070";
+
+    /// <summary>E168 : un <c>@test</c> mal posé (pas sur un gear ordinaire sans paramètre qui renvoie <c>void</c>), ou un fichier de test qui écrit son propre train.</summary>
+    public const string InvalidTest = "E168";
 }
