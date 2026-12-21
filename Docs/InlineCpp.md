@@ -123,7 +123,7 @@ Dans `rgl.json` :
 {
   "name": "exemple",
   "version": "1.0.0",
-  "rgl": "0",
+  "rgl": "A.a",
   "safe": true,
   "no-trust": true,
   "no-cpp": true,

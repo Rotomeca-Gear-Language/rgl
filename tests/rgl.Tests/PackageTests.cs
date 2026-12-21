@@ -133,7 +133,7 @@ public class PackageTests
     private static ProjectManifest? LoadProject(string dependencies, out DiagnosticBag diagnostics)
     {
         using var dir = new TempDirectory();
-        var path = dir.File("rgl.json", $$"""{"name": "app", "version": "1.0.0", "rgl": "0"{{dependencies}}}""");
+        var path = dir.File("rgl.json", $$"""{"name": "app", "version": "1.0.0", "rgl": "A.a"{{dependencies}}}""");
         diagnostics = new DiagnosticBag();
         return ProjectManifest.Load(path, diagnostics);
     }
@@ -736,7 +736,7 @@ public class PackageTests
         using var cache = new TempDirectory();
         var source = new FakePackageSource();
         source.Publish(Json, "1.2.0", "json", files: new() { ["lib/x.dll"] = "dll" });
-        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"0\", \"dependencies\": {\"" + Json + "\": \"1.2.0\"}, \"package-trust\": {\"binaries\": [\"" + Json + "\"]}}");
+        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"A.a\", \"dependencies\": {\"" + Json + "\": \"1.2.0\"}, \"package-trust\": {\"binaries\": [\"" + Json + "\"]}}");
         project.File("main.rgl", "train |> done;\n");
 
         var (exit, error) = Compile(project, cache, source);
@@ -807,7 +807,7 @@ public class PackageTests
 
     private static void Write(TempDirectory project, string dependencies)
     {
-        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"0\", \"dependencies\": {" + dependencies + "}}");
+        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"A.a\", \"dependencies\": {" + dependencies + "}}");
         project.File("main.rgl", "train |> done;\n");
     }
 

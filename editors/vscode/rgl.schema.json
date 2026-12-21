@@ -29,7 +29,9 @@
       "minLength": 1
     },
     "rgl": {
-      "const": "0"
+      "type": "string",
+      "pattern": "^[A-Z]+\\.[a-z]+$",
+      "description": "Version du compilateur dont le projet a besoin : la majeure en majuscules et la mineure en minuscules, par exemple A.a. Même majeure, mineure au moins égale."
     },
     "safe": {
       "type": "boolean",

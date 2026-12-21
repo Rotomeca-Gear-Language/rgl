@@ -54,7 +54,7 @@ public class PackageCommandTests
     private static TempDirectory Program(string dependencies = "", string extra = "")
     {
         var project = new TempDirectory();
-        project.File("rgl.json", "{\n    \"name\": \"app\",\n    \"version\": \"1.0.0\",\n    \"rgl\": \"0\"" + (dependencies.Length > 0 ? $",\n    \"dependencies\": {{{dependencies}}}" : "") + extra + "\n}\n");
+        project.File("rgl.json", "{\n    \"name\": \"app\",\n    \"version\": \"1.0.0\",\n    \"rgl\": \"A.a\"" + (dependencies.Length > 0 ? $",\n    \"dependencies\": {{{dependencies}}}" : "") + extra + "\n}\n");
         project.File("main.rgl", "train |> done;\n");
         return project;
     }
@@ -342,7 +342,7 @@ public class PackageCommandTests
     private static TempDirectory Package(string version = "1.3.0", string ops = "export gear pure twice(int n): int => n * 2;", string comment = "/// Double un entier.\n")
     {
         var project = new TempDirectory();
-        project.File("rgl.json", $"{{\"name\": \"json\", \"version\": \"{version}\", \"description\": \"d\", \"license\": \"MIT\"}}");
+        project.File("rgl.json", $"{{\"name\": \"json\", \"version\": \"{version}\", \"rgl\": \"A.a\", \"description\": \"d\", \"license\": \"MIT\"}}");
         project.File("index.forge", "forge: index\ndescription: 'i'\n\nimport Ops;\nexport {...Ops};\n");
         project.File("Ops.forge", $"forge: gears\ndescription: 'o'\n\n{comment}{ops}\n");
         return project;
@@ -441,13 +441,27 @@ public class PackageCommandTests
         using var cache = new TempDirectory();
 
         using var noIndex = new TempDirectory();
-        noIndex.File("rgl.json", "{\"name\": \"json\", \"version\": \"1.0.0\"}");
+        noIndex.File("rgl.json", "{\"name\": \"json\", \"version\": \"1.0.0\", \"rgl\": \"A.a\"}");
         Assert.Contains("index.forge est introuvable", Run(noIndex, cache, Source(), new FakeGit(), "publish").Error);
 
         using var badName = new TempDirectory();
-        badName.File("rgl.json", "{\"name\": \"std\", \"version\": \"1.0.0\"}");
+        badName.File("rgl.json", "{\"name\": \"std\", \"version\": \"1.0.0\", \"rgl\": \"A.a\"}");
         badName.File("index.forge", "forge: index\ndescription: 'i'\n");
         Assert.Contains("erreur[E157]", Run(badName, cache, Source(), new FakeGit(), "publish").Error);
+    }
+
+    [Fact]
+    public void Publish_exige_la_cle_rgl_du_manifeste()
+    {
+        using var cache = new TempDirectory();
+        using var project = new TempDirectory();
+        project.File("rgl.json", "{\"name\": \"json\", \"version\": \"1.0.0\"}");
+        project.File("index.forge", "forge: index\ndescription: 'i'\n");
+
+        var error = Run(project, cache, Source(), new FakeGit(), "publish").Error;
+
+        Assert.Contains("erreur[E166]", error);
+        Assert.Contains("la clé « rgl » manque", error);
     }
 
     [Fact]
@@ -456,7 +470,7 @@ public class PackageCommandTests
         using var cache = new TempDirectory();
         var source = Source();
         using var project = new TempDirectory();
-        project.File("rgl.json", $"{{\"name\": \"json\", \"version\": \"1.3.0\", \"dependencies\": {{\"{Geometry}\": \"2.0.0\"}}}}");
+        project.File("rgl.json", $"{{\"name\": \"json\", \"version\": \"1.3.0\", \"rgl\": \"A.a\", \"dependencies\": {{\"{Geometry}\": \"2.0.0\"}}}}");
         project.File("index.forge", "forge: index\ndescription: 'i'\n\nimport Wrap;\nexport {...Wrap};\n");
         project.File("Wrap.forge", "forge: gears\ndescription: 'w'\n\nimport package geometry;\n\n/// Ne fait rien.\nexport gear pure un(): int => 1;\n");
 

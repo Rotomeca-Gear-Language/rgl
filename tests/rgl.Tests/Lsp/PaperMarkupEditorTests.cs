@@ -22,7 +22,7 @@ public class PaperMarkupEditorTests
     private static (TempDirectory Directory, string Uri) Project(string home)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("Main.paper", Main);
         directory.File("Carte.paper", Card);
         var path = directory.File("Home.paper", home);

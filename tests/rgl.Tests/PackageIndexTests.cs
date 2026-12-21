@@ -184,7 +184,7 @@ public class PackageIndexTests
     private static TempDirectory Program()
     {
         var project = new TempDirectory();
-        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"0\"}");
+        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"A.a\"}");
         project.File("main.rgl", "train |> done;\n");
         return project;
     }

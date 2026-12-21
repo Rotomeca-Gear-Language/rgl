@@ -168,7 +168,7 @@ internal static partial class IndexCommands
         {
             ["name"] = name,
             ["version"] = "1.0.0",
-            ["rgl"] = ProjectManifest.SupportedLanguageVersion,
+            ["rgl"] = RglVersion.CurrentRequirement,
             ["no-cpp"] = true,
             ["no-trust"] = true,
         };

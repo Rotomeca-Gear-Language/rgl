@@ -42,7 +42,7 @@ public class StdHttp2Tests
 
     private static string _Run(string source, string certificatePem, TempDirectory directory)
     {
-        directory.File("rgl.json", "{\"name\":\"h2-client\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"h2-client\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", source);
         var cache = Path.Combine(Path.GetTempPath(), "rgl-tests-cache");
         var diagnostics = new DiagnosticBag();

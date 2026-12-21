@@ -466,7 +466,7 @@ public class DocumentationTests
     private static TempDirectory Project(string forge)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("Outils.forge", Header + forge);
         directory.File("main.rgl", "import Outils;\n!train |> done;");
         return directory;
@@ -547,7 +547,7 @@ public class DocumentationTests
     private static (SemanticDocument Document, int Offset, TempDirectory Directory) Open(string forge, string main)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("Outils.forge", Header + forge);
         var cursor = System.Text.RegularExpressions.Regex.Match(main, @"\|(?!>)");
         var text = main.Remove(cursor.Index, 1);

@@ -26,7 +26,7 @@ public class PackageImportTests
     private static TempDirectory Project(string main, string? extraManifest = null, params string[] dependencies)
     {
         var project = new TempDirectory();
-        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"0\", \"dependencies\": {" + Dependencies(dependencies) + "}" + extraManifest + "}");
+        project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"A.a\", \"dependencies\": {" + Dependencies(dependencies) + "}" + extraManifest + "}");
         project.File("main.rgl", main);
         return project;
     }

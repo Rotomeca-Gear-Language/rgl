@@ -24,7 +24,7 @@ internal sealed partial record PackageManifest(string Name, string Version, stri
     /// <param name="path">Chemin du manifeste.</param>
     /// <param name="diagnostics">Reçoit les erreurs.</param>
     /// <param name="label">Le paquet, pour que les messages le nomment (<c>github.com/alice/json 1.2.0</c>).</param>
-    public static PackageManifest? Load(string path, DiagnosticBag diagnostics, string? label = null)
+    public static PackageManifest? Load(string path, DiagnosticBag diagnostics, string? label = null, bool requireRgl = false)
     {
         var prefix = label is null ? "" : $"paquet « {label} » : ";
         if (!File.Exists(path))
@@ -68,6 +68,18 @@ internal sealed partial record PackageManifest(string Name, string Version, stri
             if (version is not null && !PackageVersion.IsValid(version))
             {
                 diagnostics.Error($"{prefix}la version « {version} » s'écrit avec trois nombres, par exemple « 1.2.0 »", path, DiagnosticCodes.InvalidPackage);
+                ok = false;
+            }
+
+            // La version du compilateur dont le paquet a besoin : facultative à la lecture, exigée à la publication.
+            if (root.TryGetProperty("rgl", out var rglElement))
+            {
+                var required = rglElement.ValueKind == JsonValueKind.String ? rglElement.GetString() : null;
+                if (!RglVersion.Current.Accepts(required ?? "", path, diagnostics, label is null ? "ce paquet" : $"le paquet « {label} »")) ok = false;
+            }
+            else if (requireRgl)
+            {
+                diagnostics.Error($"{prefix}la clé « rgl » manque : écris la version du compilateur dont le paquet a besoin, par exemple « {RglVersion.CurrentRequirement} »", path, DiagnosticCodes.LanguageVersion);
                 ok = false;
             }
 

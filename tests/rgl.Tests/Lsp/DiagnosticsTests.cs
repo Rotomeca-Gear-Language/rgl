@@ -10,7 +10,7 @@ namespace Rgl.Tests.Lsp;
 /// </summary>
 public class DiagnosticsTests
 {
-    private const string Manifest = "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }";
+    private const string Manifest = "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }";
 
     [Fact]
     public void Un_fichier_forge_a_ses_erreurs_de_sens()

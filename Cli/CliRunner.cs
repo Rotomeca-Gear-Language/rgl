@@ -160,9 +160,7 @@ internal static class CliRunner
     /// <summary><c>rgl --version</c> : affiche la version du compilateur et celle du langage visé.</summary>
     private static int PrintVersion(CliContext context)
     {
-        var version = typeof(CliRunner).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
-        // Le SDK ajoute « +<commit> » à la version informative.
-        context.Out.WriteLine($"rgl {version.Split('+')[0]} (langage RGL {ProjectManifest.SupportedLanguageVersion})");
+        context.Out.WriteLine($"rgl {RglVersion.Current}");
         return Success;
     }
 

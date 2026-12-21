@@ -10,7 +10,7 @@ public class PrecastExportTests
     {
         var directory = Path.Combine(Path.GetTempPath(), "rgl-precast-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(directory, "data"));
-        File.WriteAllText(Path.Combine(directory, "rgl.json"), "{ \"name\": \"demo\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        File.WriteAllText(Path.Combine(directory, "rgl.json"), "{ \"name\": \"demo\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         File.WriteAllText(Path.Combine(directory, "main.rgl"), "import Vectors;\nimport Config;\ntrain |> done;\n");
         File.WriteAllText(Path.Combine(directory, "data", "Geometry.forge"), "forge: mold\ndescription: 'g'\nmold Vec2 { float x; float y; }\nenum Color { Red, Blue }\n");
         File.WriteAllText(Path.Combine(directory, "data", "Vectors.forge"),

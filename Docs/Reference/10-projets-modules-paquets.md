@@ -110,7 +110,7 @@ au tag `v1.2.0`.
 {
     "name": "mon-projet",
     "version": "1.0.0",
-    "rgl": "0",
+    "rgl": "A.a",
     "dependencies": {"github.com/alice/json": "1.2.0"}
 }
 ```

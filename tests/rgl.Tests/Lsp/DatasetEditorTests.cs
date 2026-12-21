@@ -20,7 +20,7 @@ public class DatasetEditorTests
     private static (SemanticDocument Document, TempDirectory Directory, string Text, int Offset) Open(string main)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("bdd.forge", Bdd);
         var cursor = System.Text.RegularExpressions.Regex.Match(main, @"\|(?!>)");
         var text = cursor.Success ? main.Remove(cursor.Index, 1) : main;

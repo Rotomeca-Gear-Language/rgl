@@ -38,7 +38,7 @@ public class OptimizationReportTests
     {
         using var project = new TempDirectory();
         using var cache = new TempDirectory();
-        File.WriteAllText(Path.Combine(project.Path, "rgl.json"), "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\"}");
+        File.WriteAllText(Path.Combine(project.Path, "rgl.json"), "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         File.WriteAllText(Path.Combine(project.Path, "main.rgl"), Source);
         var output = new StringWriter();
         var error = new StringWriter();

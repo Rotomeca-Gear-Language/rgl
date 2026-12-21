@@ -6,7 +6,7 @@ namespace Rgl.Tests;
 /// <summary>Les fichiers <c>nom.test.rgl</c> : lancés seuls, jamais point d'entrée du dossier, avec leur propre nom de projet.</summary>
 public class TestFileTests
 {
-    private const string Manifest = "{ \"name\": \"calc\", \"version\": \"1.0.0\", \"rgl\": \"0\" }";
+    private const string Manifest = "{ \"name\": \"calc\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }";
 
     [Fact]
     public void Un_fichier_de_test_ne_compte_pas_comme_point_d_entree_du_dossier()

@@ -509,6 +509,9 @@ internal static class DiagnosticCodes
     /// <summary>E165 : un réglage natif invalide (<c>include</c>, <c>define</c>, <c>sources</c>, <c>libraries</c>, <c>libdirs</c>, <c>system</c>) dans <c>rgl.json</c> ou un en-tête forge.</summary>
     public const string InvalidNativeSettings = "E165";
 
+    /// <summary>E166 : la clé <c>rgl</c> d'un projet ou d'un paquet est illisible, plus récente que ce compilateur ou d'une autre majeure.</summary>
+    public const string LanguageVersion = "E166";
+
     /// <summary>W071 : <c>link: dynamic</c> dans un fichier <c>forge: descriptor</c> : l'interface binaire du C++ n'est pas garantie entre deux compilateurs.</summary>
     public const string DynamicCppLink = "W071";
 

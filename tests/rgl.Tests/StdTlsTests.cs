@@ -44,7 +44,7 @@ public class StdTlsTests
 
     private static string _Run(string source, string certificatePem, TempDirectory directory)
     {
-        directory.File("rgl.json", "{\"name\":\"tls-client\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"tls-client\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", source);
         var cache = Path.Combine(Path.GetTempPath(), "rgl-tests-cache");
         var diagnostics = new DiagnosticBag();

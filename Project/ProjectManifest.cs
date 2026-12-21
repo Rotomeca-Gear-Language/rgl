@@ -59,9 +59,6 @@ internal sealed record ProjectManifest(string Name, string Version, string? Icon
     /// <summary>Profondeur maximale des gears récursifs sans clé <c>recursion</c>.</summary>
     public const uint DefaultRecursionLimit = 200;
 
-    /// <summary>Version du langage que ce compilateur sait compiler.</summary>
-    public const string SupportedLanguageVersion = "0";
-
     /// <summary>Clés reconnues ; les autres déclenchent un avertissement.</summary>
     private static readonly string[] KnownKeys = ["name", "version", "icon", "rgl", "overflow", "recursion", "exclude", "assets", "safe", "loop", "no-trust", "no-cpp", "cpp-trust", "profiles", "dependencies", "package-trust", "native"];
 
@@ -108,13 +105,8 @@ internal sealed record ProjectManifest(string Name, string Version, string? Icon
                 (overflow, releaseOverflow, profileOverflowOk) = ReadProfileOverflow(overflowElement, path, diagnostics);
             else overflow = ReadString(root, "overflow", required: false, path, diagnostics);
 
-            if (language is not null && language != SupportedLanguageVersion)
-            {
-                diagnostics.Error(
-                    $"version du langage « {language} » non prise en charge : ce compilateur vise « {SupportedLanguageVersion} »",
-                    path);
+            if (language is not null && !RglVersion.Current.Accepts(language, path, diagnostics))
                 return null;
-            }
 
             OverflowMode? overflowMode = overflow switch
             {

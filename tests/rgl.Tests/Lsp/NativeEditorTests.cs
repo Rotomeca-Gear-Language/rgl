@@ -10,7 +10,7 @@ public class NativeEditorTests
     public void Les_liaisons_C_offrent_diagnostics_signatures_et_actualisation_des_headers()
     {
         using var directory = new TempDirectory();
-        directory.File("rgl.json", "{\"name\":\"p\",\"version\":\"1.0.0\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"p\",\"version\":\"1.0.0\",\"rgl\":\"A.a\"}");
         var header = directory.File("api.h", "int twice(int n);\n");
         var forge = directory.File("Api.forge", "forge: native\ndescription: \"API\"\nheader: \"api.h\"\nlink: static\n");
         const string text = "import Api;\nguard f(): int => Api.twice(3);\n!train |> done;";

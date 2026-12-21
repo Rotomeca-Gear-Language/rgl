@@ -43,7 +43,7 @@ public class BuildProfileTests
         return (exit, output.ToString(), error.ToString(), toolchain, project.Path);
     }
 
-    private const string Plain = "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\"}";
+    private const string Plain = "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\"}";
 
     [Theory]
     [InlineData("", "debug")]
@@ -63,7 +63,7 @@ public class BuildProfileTests
     public void Un_profil_du_manifeste_se_demande_par_son_nom_avec_ses_options()
     {
         var (exit, _, _, toolchain, _) = Compile(
-            "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\",\"profiles\":{\"rapide\":{\"extends\":\"size\",\"flags\":[\"-O3\"],\"link\":[\"-static\"],\"overflow\":\"unchecked\"}}}",
+            "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\",\"profiles\":{\"rapide\":{\"extends\":\"size\",\"flags\":[\"-O3\"],\"link\":[\"-static\"],\"overflow\":\"unchecked\"}}}",
             "--profile", "rapide");
 
         Assert.Equal(CliRunner.Success, exit);
@@ -102,7 +102,7 @@ public class BuildProfileTests
     [InlineData("{\"ok\":{\"vitesse\":1}}", "clé inconnue")]
     public void Un_profil_mal_ecrit_est_refuse_avec_la_raison(string profiles, string fragment)
     {
-        var (exit, _, error, toolchain, _) = Compile($"{{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\",\"profiles\":{profiles}}}");
+        var (exit, _, error, toolchain, _) = Compile($"{{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\",\"profiles\":{profiles}}}");
 
         Assert.NotEqual(CliRunner.Success, exit);
         Assert.Contains(fragment, error);

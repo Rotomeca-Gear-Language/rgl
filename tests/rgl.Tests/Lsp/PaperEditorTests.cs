@@ -64,7 +64,7 @@ public class PaperEditorTests
     private static (TempDirectory Directory, string Uri) Project()
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         var path = directory.File("Home.paper", Page);
         return (directory, new Uri(path).AbsoluteUri);
     }

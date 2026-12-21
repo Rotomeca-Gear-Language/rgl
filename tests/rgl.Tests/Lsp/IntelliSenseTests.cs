@@ -45,7 +45,7 @@ public class IntelliSenseTests
     private static (SemanticDocument Document, int Offset, TempDirectory Directory, string Text) Open(string main)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("src/Geometry.forge", Geometry.Replace("gear<T> inutile(): int => 0;", ""));
         directory.File("src/Tools.forge", Tools);
         // Le curseur est le « | » qui n'est pas un début de « |> ».

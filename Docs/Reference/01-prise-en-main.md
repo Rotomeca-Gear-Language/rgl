@@ -139,7 +139,7 @@ W067 avertit quand il pèse 2 % du disque ou plus.
 {
     "name": "mon-projet",
     "version": "1.0.0",
-    "rgl": "0",
+    "rgl": "A.a",
     "overflow": "checked",
     "recursion": 200,
     "exclude": ["out"],

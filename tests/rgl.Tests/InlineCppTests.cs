@@ -64,7 +64,7 @@ public class InlineCppTests
     public void Les_restrictions_du_manifeste_s_appliquent_dans_l_editeur(string config, string text, string expectedCode)
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\"," + config + "}");
+        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\"," + config + "}");
         var path = dir.File("main.rgl", text);
         Assert.Contains(DocumentAnalysis.Analyze(path, text).Diagnostics, d => d.Code == expectedCode);
     }
@@ -73,7 +73,7 @@ public class InlineCppTests
     public void La_liste_autorise_un_fichier_precis_et_pas_ses_imports()
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\",\"safe\":true,\"no-trust\":true,\"no-cpp\":true,\"cpp-trust\":[\"Allowed.forge\"]}");
+        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\",\"safe\":true,\"no-trust\":true,\"no-cpp\":true,\"cpp-trust\":[\"Allowed.forge\"]}");
         dir.File("Allowed.forge", "forge: gears\ndescription: \"test\"\n@trusted gear pure f(): int => cpp { int rgl() { return 2; } }(): int;");
         const string text = "import Allowed; !train |> Allowed.f |> $ 0;";
         var path = dir.File("main.rgl", text);
@@ -93,7 +93,7 @@ public class InlineCppTests
     public void Un_manifeste_mal_type_ou_hors_racine_est_refuse(string config)
     {
         using var dir = new TempDirectory();
-        var path = dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\"," + config + "}");
+        var path = dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\"," + config + "}");
         var bag = new DiagnosticBag();
         Assert.Null(ProjectManifest.Load(path, bag));
         Assert.True(bag.HasErrors);
@@ -102,7 +102,7 @@ public class InlineCppTests
     private static (int Code, string Output, string Error) Exec(string text, string config = "")
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", "{\"name\":\"cpp-test\",\"version\":\"1\",\"rgl\":\"0\"" + config + "}");
+        dir.File("rgl.json", "{\"name\":\"cpp-test\",\"version\":\"1\",\"rgl\":\"A.a\"" + config + "}");
         dir.File("main.rgl", text);
         var cache = Path.Combine(Path.GetTempPath(), "rgl-tests-cache");
         var output = new StringWriter();
@@ -201,7 +201,7 @@ public class InlineCppTests
     public void No_cpp_refuse_les_links_avant_de_lancer_clang(string kind)
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\",\"no-cpp\":true}");
+        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\",\"no-cpp\":true}");
         dir.File("api.h", "int twice(int n);");
         dir.File("Api.forge", "forge: " + kind + "\ndescription: \"API\"\nheader: \"api.h\"\nlink: static\n");
         var text = "import Api; !train |> done;";
@@ -215,7 +215,7 @@ public class InlineCppTests
     public void Un_cpp_deja_lie_par_forge_ne_se_reinclut_pas()
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"0\"}");
+        dir.File("rgl.json", "{\"name\":\"p\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         dir.File("Native.forge", "forge: gears\ndescription: \"test\"\nunsafe raw(): int;");
         dir.File("raw.rgl.cpp", "namespace rgl_native { int raw() { return 2; } }");
         const string text = "import Native; unsafe f(): int => cpp {\n#include \"raw.rgl.cpp\"\nint rgl() { return 2; }\n}(): int; !train |> f |> $ 0;";
@@ -283,7 +283,7 @@ public class InlineCppTests
         using var outside = new TempDirectory();
         var file = outside.File("External.forge", "forge: gears\ndescription: \"extérieur\"\n@trusted gear f(): int => 2;");
         File.CreateSymbolicLink(Path.Combine(dir.Path, "Allowed.forge"), file);
-        var manifest = new ProjectManifest("p", "1", null, "0", NoTrust: true, NoCpp: true, CppTrust: ["Allowed.forge"]);
+        var manifest = new ProjectManifest("p", "1", null, "A.a", NoTrust: true, NoCpp: true, CppTrust: ["Allowed.forge"]);
         var policy = new NativePolicy(manifest, dir.Path);
         Assert.False(policy.AllowsTrust(Path.Combine(dir.Path, "Allowed.forge")));
         Assert.False(policy.AllowsCpp(Path.Combine(dir.Path, "Allowed.forge")));

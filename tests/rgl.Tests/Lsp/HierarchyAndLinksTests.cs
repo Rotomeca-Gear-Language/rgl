@@ -11,7 +11,7 @@ public class HierarchyAndLinksTests
     private static (SemanticDocument Document, TempDirectory Directory) Open(string main)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("Maths.forge", Maths);
         var path = directory.File("main.rgl", main);
         var project = new ProjectIndex().Open(path, _ => null);
@@ -79,7 +79,7 @@ public class HierarchyAndLinksTests
     public void Un_use_mene_a_la_std_et_un_import_json_au_fichier_de_donnees()
     {
         using var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("data/config.json", "{\"a\": 1}");
         var source = "import json config;\n!train |> done;\n";
         var path = directory.File("main.rgl", source);

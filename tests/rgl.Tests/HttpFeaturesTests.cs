@@ -90,7 +90,7 @@ public class HttpFeaturesTests
         if (!Socket.OSSupportsIPv6) return;
         using var directory = new TempDirectory();
         var port = FreePort();
-        directory.File("rgl.json", "{\"name\":\"http-keepalive\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"http-keepalive\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", $$"""
             use <Http> only {HttpRequest, HttpResponse, HttpServer};
 
@@ -194,7 +194,7 @@ public class HttpFeaturesTests
     {
         using var directory = new TempDirectory();
         var port = FreePort();
-        directory.File("rgl.json", "{\"name\":\"http-features\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"http-features\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", $$"""
             use <Http> only {HttpRequest, HttpResponse, HttpServer};
 

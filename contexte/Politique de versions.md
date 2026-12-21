@@ -1,6 +1,6 @@
 # Politique de versions
 
-Note de design, décidée avec l'utilisateur après un entretien question par question. Elle décrit ce que RGL promet après la première version publique. **Rien de ce qui est décrit ici n'est encore codé** (voir « À coder »).
+Note de design, décidée avec l'utilisateur après un entretien question par question. Elle décrit ce que RGL promet après la première version publique. **Codé : la notation en lettres et la clé `"rgl"` (première tranche). Le reste est dans « À coder ».**
 
 ## Notation
 
@@ -92,12 +92,12 @@ Tout le reste des « pas encore » est une **addition** : une mineure après la 
 
 ## À coder (rien n'est fait)
 
-- La clé `"rgl"` de `rgl.json` (compilateur et paquets) et la comparaison de versions en lettres.
+- ~~La clé `"rgl"` de `rgl.json` (compilateur et paquets) et la comparaison de versions en lettres.~~ Fait (E166, `RglVersion`).
 - `rgl migrate`.
 - Le téléchargement, la vérification SHA-256 et le lancement d'un ancien compilateur, avec validation de l'utilisateur.
 - L'avertissement « une version `s-` existe pour votre version ».
 - La publication des releases avec leurs empreintes, à prévoir dès `A.a`.
-- Passer `rgl --version` à la notation en lettres, et l'étiquette « instable » dans la doc et le survol.
+- ~~Passer `rgl --version` à la notation en lettres~~ (fait : `A.a-beta.1`) ; reste l'étiquette « instable » dans la doc et le survol.
 
 ## Décisions encore ouvertes
 

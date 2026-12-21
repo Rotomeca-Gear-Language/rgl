@@ -20,7 +20,7 @@ public class EditorTests
     private static (SemanticDocument Document, TempDirectory Directory, string Text, int Offset) Open(string main)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("Ids.forge", Ids);
         var cursor = System.Text.RegularExpressions.Regex.Match(main, @"\|(?!>)");
         var text = cursor.Success ? main.Remove(cursor.Index, 1) : main;
@@ -129,7 +129,7 @@ public class EditorTests
     public void La_completion_suit_une_chaine_de_champs_dont_les_types_viennent_d_autres_fichiers()
     {
         using var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("Base.forge", "forge: mold\ndescription: \"b\"\n\nmold Named { string name; }\n");
         directory.File("Move.forge", "forge: mold\ndescription: \"m\"\n\nimport Base only {Named};\n\nmold Move { ...Named; int power; }\n");
         directory.File("Moves.forge", "forge: gears\ndescription: \"d\"\n\nimport Move only {Move};\n\ndataset Moves of Move { hit: {name: 'Hit', power: 5}, }\n");
@@ -150,7 +150,7 @@ public class EditorTests
     public void Les_champs_d_un_mold_etale_viennent_d_un_fichier_importe_par_le_mold()
     {
         using var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File("Base.forge", "forge: mold\ndescription: \"b\"\n\nmold Base { uint pv; uint pm; }\n");
         directory.File("Hero.forge", "forge: mold\ndescription: \"h\"\n\nimport Base only {Base};\n\nmold Hero { ...Base; int lv; }\n");
         const string source = "import Hero only {Hero};\ngear f(Hero h): uint => h.;\n!train |> done;";

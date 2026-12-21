@@ -24,7 +24,7 @@ public sealed class PackageEditorTests : IDisposable
             ["index.forge"] = "forge: index\ndescription: 'i'\n\nimport Ops;\nexport {...Ops};\n",
             ["Ops.forge"] = "forge: gears\ndescription: 'o'\n\n/// Double un entier.\nexport gear pure twice(int n): int => n * 2;\ngear pure secret(int n): int => n;\n",
         });
-        _project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"0\"}");
+        _project.File("rgl.json", "{\"name\": \"app\", \"version\": \"1.0.0\", \"rgl\": \"A.a\"}");
         _project.File("main.rgl", "train |> done;\n");
         var add = CliRunner.Run(["add", $"{Json}@1.2.0"], new CliContext(new StringWriter(), new StringWriter(), _project.Path, _cache.Path, Packages: source));
         Assert.Equal(0, add);

@@ -320,7 +320,7 @@ internal static partial class PackageCommands
 
     private static int _Publish(Session session, bool dryRun, CliContext context, DiagnosticBag diagnostics)
     {
-        var manifest = PackageManifest.Load(session.ManifestPath, diagnostics);
+        var manifest = PackageManifest.Load(session.ManifestPath, diagnostics, requireRgl: true);
         if (manifest is null) return CliRunner.Failure;
         if (!File.Exists(Path.Combine(session.Root, PackageManifest.IndexFile)))
         {
@@ -412,7 +412,7 @@ internal static partial class PackageCommands
             {
                 ["name"] = "verification",
                 ["version"] = "1.0.0",
-                ["rgl"] = ProjectManifest.SupportedLanguageVersion,
+                ["rgl"] = RglVersion.CurrentRequirement,
                 ["dependencies"] = manifest.Dependencies,
             }));
             var entry = Path.Combine(temporary, "main.rgl");

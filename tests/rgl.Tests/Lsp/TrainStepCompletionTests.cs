@@ -14,7 +14,7 @@ public class TrainStepCompletionTests
     private static IReadOnlyList<string> Complete(string file, string content, string main)
     {
         using var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         directory.File(file, content);
         var text = main.Replace("¤", "");
         var path = directory.File("main.rgl", text);
