@@ -10,7 +10,7 @@
          source, RglVersion.Current la lit dans InformationalVersion. VersionPrefix est sa forme numérique (A -> 1, a -> 1), que demandent
          AssemblyVersion et les ressources de rgl.exe : la changer avec RglVersion. -->
     <RglVersion>A.a-beta.1</RglVersion>
-    <VersionPrefix>1.1.0</VersionPrefix>
+    <VersionPrefix>0.1.1</VersionPrefix>
     <InformationalVersion>$(RglVersion)</InformationalVersion>
     <PackageLicenseExpression>EUPL-1.2</PackageLicenseExpression>
     <!-- Publié (avec -r <rid>), le compilateur est précompilé : sans cela, le JIT de .NET coûte la moitié d'un build
