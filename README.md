@@ -4,7 +4,7 @@
 [![Dernière version](https://img.shields.io/github/v/release/Rotomeca-Gear-Language/rgl?include_prereleases&label=version)](https://github.com/Rotomeca-Gear-Language/rgl/releases)
 [![Licence du compilateur : EUPL 1.2](https://img.shields.io/badge/compilateur-EUPL%201.2-blue)](LICENSE)
 [![Licence du runtime et de la std : Apache 2.0 avec exception LLVM](https://img.shields.io/badge/runtime%20%2B%20std-Apache%202.0%20%2B%20LLVM-blue)](LICENSING.md)
-[![Documentation](https://img.shields.io/badge/documentation-en%20ligne-informational)](https://rotomeca-gear-language.github.io/rgl/accueil.html)
+[![Documentation](https://img.shields.io/badge/documentation-en%20ligne-informational)](https://rotomeca-gear-language.github.io/rgl/index.html)
 ![Plateformes : Windows et Linux](https://img.shields.io/badge/plateformes-Windows%20%7C%20Linux-lightgrey)
 ![Architectures : x64 et ARM64](https://img.shields.io/badge/architectures-x64%20%7C%20ARM64-lightgrey)
 

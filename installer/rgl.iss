@@ -28,7 +28,7 @@
   #define OutputSuffix ""
 #endif
 #ifndef DocUrl
-  #define DocUrl "https://rotomeca-gear-language.github.io/rgl/accueil.html"
+  #define DocUrl "https://rotomeca-gear-language.github.io/rgl/index.html"
 #endif
 #ifndef SourceExe
   #define SourceExe "..\dist\rgl.exe"
