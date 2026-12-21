@@ -1415,7 +1415,7 @@ Le manifeste `rgl.json` peut activer le mode sûr :
 {
   "name": "mon-projet",
   "version": "1.0.0",
-  "rgl": "0",
+  "rgl": "A.a",
   "safe": true,
   "loop": "safe"
 }

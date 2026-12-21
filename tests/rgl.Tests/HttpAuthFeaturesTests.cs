@@ -44,7 +44,7 @@ public class HttpAuthFeaturesTests
     {
         using var directory = new TempDirectory();
         var port = FreePort();
-        directory.File("rgl.json", "{\"name\":\"http-auth\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"http-auth\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", $$"""
             use <Http> only {HttpRequest, HttpResponse, HttpServer};
             use <HttpAuth> only {basicAuth};

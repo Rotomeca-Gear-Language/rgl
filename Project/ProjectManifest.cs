@@ -27,8 +27,9 @@ namespace Rgl.Project;
 /// <param name="CppTrust">Chemins relatifs de fichiers forge explicitement autorisés.</param>
 /// <param name="Assets">Fichiers et motifs relatifs copiés à côté de l'exécutable.</param>
 /// <param name="Dependencies">Les paquets dont le projet dépend (clé <c>dependencies</c>) : l'adresse du paquet et sa version exacte, triées par adresse.</param>
+/// <param name="AcceptsUnstable">Clé <c>unstable</c> : le projet assume d'employer des fonctionnalités instables, W072 se tait.</param>
 /// <param name="Trust">Ce que le projet autorise à ses paquets (clé <c>package-trust</c>) : garder leurs binaires de bibliothèques, utiliser leur C++.</param>
-internal sealed record ProjectManifest(string Name, string Version, string? Icon, string LanguageVersion, OverflowMode Overflow = OverflowMode.Checked, uint? RecursionLimit = ProjectManifest.DefaultRecursionLimit, string[]? Exclude = null, bool Safe = false, bool BoundedLoops = false, bool NoTrust = false, bool NoCpp = false, string[]? CppTrust = null, string[]? Assets = null, OverflowMode? ReleaseOverflow = null, IReadOnlyDictionary<string, BuildProfile>? Profiles = null, IReadOnlyDictionary<string, string>? Dependencies = null, PackageTrust? Trust = null)
+internal sealed record ProjectManifest(string Name, string Version, string? Icon, string LanguageVersion, OverflowMode Overflow = OverflowMode.Checked, uint? RecursionLimit = ProjectManifest.DefaultRecursionLimit, string[]? Exclude = null, bool Safe = false, bool BoundedLoops = false, bool NoTrust = false, bool NoCpp = false, string[]? CppTrust = null, string[]? Assets = null, OverflowMode? ReleaseOverflow = null, IReadOnlyDictionary<string, BuildProfile>? Profiles = null, IReadOnlyDictionary<string, string>? Dependencies = null, PackageTrust? Trust = null, bool AcceptsUnstable = false)
 {
     /// <summary>Dossiers exclus de la recherche des fichiers sans clé <c>exclude</c> : la sortie des builds.</summary>
     public static readonly string[] DefaultExclude = ["out"];
@@ -59,11 +60,8 @@ internal sealed record ProjectManifest(string Name, string Version, string? Icon
     /// <summary>Profondeur maximale des gears récursifs sans clé <c>recursion</c>.</summary>
     public const uint DefaultRecursionLimit = 200;
 
-    /// <summary>Version du langage que ce compilateur sait compiler.</summary>
-    public const string SupportedLanguageVersion = "0";
-
     /// <summary>Clés reconnues ; les autres déclenchent un avertissement.</summary>
-    private static readonly string[] KnownKeys = ["name", "version", "icon", "rgl", "overflow", "recursion", "exclude", "assets", "safe", "loop", "no-trust", "no-cpp", "cpp-trust", "profiles", "dependencies", "package-trust", "native"];
+    private static readonly string[] KnownKeys = ["name", "version", "icon", "rgl", "overflow", "recursion", "exclude", "assets", "safe", "loop", "no-trust", "no-cpp", "cpp-trust", "profiles", "dependencies", "package-trust", "native", "unstable"];
 
     /// <summary>Lit et valide un manifeste ; renvoie <c>null</c> si une erreur a été signalée.</summary>
     /// <param name="path">Chemin de <c>rgl.json</c>.</param>
@@ -108,13 +106,8 @@ internal sealed record ProjectManifest(string Name, string Version, string? Icon
                 (overflow, releaseOverflow, profileOverflowOk) = ReadProfileOverflow(overflowElement, path, diagnostics);
             else overflow = ReadString(root, "overflow", required: false, path, diagnostics);
 
-            if (language is not null && language != SupportedLanguageVersion)
-            {
-                diagnostics.Error(
-                    $"version du langage « {language} » non prise en charge : ce compilateur vise « {SupportedLanguageVersion} »",
-                    path);
+            if (language is not null && !RglVersion.Current.Accepts(language, path, diagnostics))
                 return null;
-            }
 
             OverflowMode? overflowMode = overflow switch
             {
@@ -154,6 +147,7 @@ internal sealed record ProjectManifest(string Name, string Version, string? Icon
 
             var (noTrustOk, noTrust) = ReadBoolean(root, "no-trust", path, diagnostics);
             var (noCppOk, noCpp) = ReadBoolean(root, "no-cpp", path, diagnostics);
+            var (unstableOk, unstable) = ReadBoolean(root, "unstable", path, diagnostics);
             var (cppTrustOk, cppTrust) = ReadCppTrust(root, path, diagnostics);
             var (assetsOk, assets) = ReadAssets(root, path, diagnostics);
             var (profilesOk, profiles) = ReadProfiles(root, path, diagnostics);
@@ -161,13 +155,13 @@ internal sealed record ProjectManifest(string Name, string Version, string? Icon
             var (trustOk, trust) = PackageTrust.Read(root, path, diagnostics);
             var (nativeOk, native) = ReadNative(root, path, diagnostics);
 
-            if (!nativeOk || !trustOk || !dependenciesOk || !profilesOk || !profileOverflowOk || !noTrustOk || !noCppOk || !cppTrustOk || !assetsOk || name is null || version is null || language is null || overflowMode is null || !recursionOk || !excludeOk || !safeOk || !loopOk)
+            if (!nativeOk || !trustOk || !dependenciesOk || !profilesOk || !profileOverflowOk || !noTrustOk || !noCppOk || !unstableOk || !cppTrustOk || !assetsOk || name is null || version is null || language is null || overflowMode is null || !recursionOk || !excludeOk || !safeOk || !loopOk)
                 return null;
 
             if (icon is not null && !File.Exists(Path.Combine(Path.GetDirectoryName(path)!, icon)))
                 diagnostics.Warning($"icône « {icon} » introuvable", path);
 
-            return new ProjectManifest(name, version, icon, language, overflowMode.Value, recursion, exclude, safe, boundedLoops, noTrust, noCpp, cppTrust, assets, releaseOverflow, profiles, dependencies, trust) { Native = native };
+            return new ProjectManifest(name, version, icon, language, overflowMode.Value, recursion, exclude, safe, boundedLoops, noTrust, noCpp, cppTrust, assets, releaseOverflow, profiles, dependencies, trust, unstable) { Native = native };
         }
     }
 

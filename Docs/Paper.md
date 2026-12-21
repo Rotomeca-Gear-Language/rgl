@@ -1,5 +1,7 @@
 # Paper
 
+> ⚠ **Instable** : cette fonctionnalité est hors de la promesse de compatibilité et peut changer dans une version mineure (voir `contexte/Politique de versions.md`). Un programme qui l'emploie avertit (W072) tant que `rgl.json` n'écrit pas `"unstable": true`.
+
 Paper compile des composants `.paper` en modules RGL natifs et prépare leur exécution interactive dans le navigateur.
 
 ## Rendu sûr

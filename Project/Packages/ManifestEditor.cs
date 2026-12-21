@@ -20,6 +20,29 @@ internal static class ManifestEditor
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    /// <summary>Écrit la clé <c>rgl</c> (la version du compilateur dont le projet a besoin) sans toucher aux autres clés.</summary>
+    /// <returns>Faux (et une erreur) si le fichier ne se lit pas ou ne s'écrit pas.</returns>
+    public static bool SetLanguage(string path, string requirement, DiagnosticBag diagnostics)
+    {
+        try
+        {
+            var root = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject;
+            if (root is null)
+            {
+                diagnostics.Error("rgl.json doit être un objet JSON", path, DiagnosticCodes.LanguageVersion);
+                return false;
+            }
+            root["rgl"] = requirement;
+            File.WriteAllText(path, root.ToJsonString(_writing) + "\n", new System.Text.UTF8Encoding(false));
+            return true;
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            diagnostics.Error($"rgl.json n'a pas pu être modifié : {e.Message}", path, DiagnosticCodes.LanguageVersion);
+            return false;
+        }
+    }
+
     /// <summary>
     /// Écrit <paramref name="dependencies"/> comme clé <c>dependencies</c> de <paramref name="path"/> ; la clé disparaît quand il n'y en a plus.
     /// </summary>

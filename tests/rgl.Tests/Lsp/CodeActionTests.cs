@@ -11,7 +11,7 @@ public class CodeActionTests
     private static (SemanticDocument Document, TempDirectory Directory, string Text) Open(string main, params (string Name, string Content)[] files)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         foreach (var (name, content) in files) directory.File(name, content);
         var path = directory.File("main.rgl", main);
         var project = new ProjectIndex().Open(path, _ => null);

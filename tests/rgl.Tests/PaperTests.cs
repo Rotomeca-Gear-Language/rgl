@@ -298,7 +298,7 @@ public class PaperTests
             """);
         var diagnostics = new DiagnosticBag();
 
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-props", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-props", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
 
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
@@ -327,7 +327,7 @@ public class PaperTests
             |> $ 0;
             """);
         var diagnostics = new DiagnosticBag();
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-props-ws", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-props-ws", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
 
@@ -495,7 +495,7 @@ public class PaperTests
             |> $ 0;
             """);
         var diagnostics = new DiagnosticBag();
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-layout", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-layout", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
 
@@ -530,7 +530,7 @@ public class PaperTests
             """);
         var diagnostics = new DiagnosticBag();
 
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-layout-render", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-layout-render", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
 
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
@@ -700,7 +700,7 @@ public class PaperTests
             """);
         var diagnostics = new DiagnosticBag();
 
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-components", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-components", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
 
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
@@ -738,7 +738,7 @@ public class PaperTests
             """);
         var diagnostics = new DiagnosticBag();
 
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-head", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-head", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
 
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
@@ -779,7 +779,7 @@ public class PaperTests
             |> $ 0;
             """);
         var diagnostics = new DiagnosticBag();
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-head-ws", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-head-ws", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
 
@@ -817,7 +817,7 @@ public class PaperTests
             emit finish(): uint => 0;
             !train |> show |> finish;
             """);
-        var manifest = new ProjectManifest("paper", "1", null, "0");
+        var manifest = new ProjectManifest("paper", "1", null, "A.a");
         var rglProject = new RglProject(project.Path, entry, manifest);
         var diagnostics = new DiagnosticBag();
 
@@ -854,7 +854,7 @@ public class PaperTests
             |> $ 0;
             """);
         var diagnostics = new DiagnosticBag();
-        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-circuits", "1", null, "0")), cache.Path,
+        var built = BuildPipeline.Run(new RglProject(project.Path, entry, new ProjectManifest("paper-circuits", "1", null, "A.a")), cache.Path,
             BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(item => item.Format(project.Path))));
 

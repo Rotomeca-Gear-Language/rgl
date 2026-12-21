@@ -93,12 +93,12 @@ public class NativeSettingsTests
     public void Un_reglage_invalide_est_E165()
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"0","native":{"bogus":"x"}}""");
+        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"A.a","native":{"bogus":"x"}}""");
         var diagnostics = new DiagnosticBag();
         Assert.Null(ProjectManifest.Load(Path.Combine(dir.Path, "rgl.json"), diagnostics));
         Assert.Contains(diagnostics.Items, d => d.Code == DiagnosticCodes.InvalidNativeSettings && d.Message.Contains("bogus"));
 
-        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"0","native":{"define":["1x"]}}""");
+        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"A.a","native":{"define":["1x"]}}""");
         diagnostics = new DiagnosticBag();
         Assert.Null(ProjectManifest.Load(Path.Combine(dir.Path, "rgl.json"), diagnostics));
         Assert.Contains(diagnostics.Items, d => d.Code == DiagnosticCodes.InvalidNativeSettings && d.Message.Contains("define"));
@@ -117,7 +117,7 @@ public class NativeSettingsTests
         using var dir = new TempDirectory();
         dir.File("vendor/include/x.h");
         dir.File("vendor/src/x.c");
-        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"0","native":{"include":"vendor/include","define":["A","B=2"],"sources":["vendor/src/*.c"],"system":["m"]}}""");
+        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"A.a","native":{"include":"vendor/include","define":["A","B=2"],"sources":["vendor/src/*.c"],"system":["m"]}}""");
 
         var diagnostics = new DiagnosticBag();
         var manifest = ProjectManifest.Load(Path.Combine(dir.Path, "rgl.json"), diagnostics);
@@ -158,7 +158,7 @@ public class NativeSettingsTests
     public void Le_manifeste_donne_inclusions_definitions_et_sources_au_C_integre()
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"0","native":{"include":"vendor","define":["SCALE=7"],"sources":"vendor/*.c"}}""");
+        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"A.a","native":{"include":"vendor","define":["SCALE=7"],"sources":"vendor/*.c"}}""");
         dir.File("vendor/scale.h", "#pragma once\n#ifdef __cplusplus\nextern \"C\" {\n#endif\nint scale(int n);\n#ifdef __cplusplus\n}\n#endif\n");
         dir.File("vendor/scale.c", "#include \"scale.h\"\nint scale(int n) { return n * SCALE; }\n");
         dir.File("main.rgl", """
@@ -180,7 +180,7 @@ public class NativeSettingsTests
     public void Un_fichier_native_donne_ses_definitions_a_la_lecture_de_l_en_tete_et_compile_ses_sources()
     {
         using var dir = new TempDirectory();
-        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"0"}""");
+        dir.File("rgl.json", """{"name":"p","version":"1","rgl":"A.a"}""");
         dir.File("lib/feat.h", "#pragma once\n#ifdef FEATURE\nint feat(void);\n#endif\n");
         dir.File("lib/feat.c", "#include \"feat.h\"\nint feat(void) { return FEATURE + 3; }\n");
         dir.File("Feat.forge", "forge: native\ndescription: \"x\"\nheader: \"lib/feat.h\"\nlink: static\ndefine: \"FEATURE=2\"\nsources: [\"lib/feat.c\"]\n");
@@ -205,7 +205,7 @@ public class NativeSettingsTests
         var built = ZigBuild.Run(ZigBuild.Zig, "cc", "-shared", "-target", toolchain!.Target, Path.Combine(dir.Path, "vendor", "answer.c"), "-o", Path.Combine(dir.Path, "vendor", libraryName));
         Assert.True(built.Code == 0, built.Output);
 
-        dir.File("rgl.json", $$$"""{"name":"p","version":"1","rgl":"0","native":{"include":"vendor","libraries":"vendor/{{{libraryName}}}"}}""");
+        dir.File("rgl.json", $$$"""{"name":"p","version":"1","rgl":"A.a","native":{"include":"vendor","libraries":"vendor/{{{libraryName}}}"}}""");
         dir.File("main.rgl", """
             unsafe f(): int => cpp {
                 #include "answer.h"

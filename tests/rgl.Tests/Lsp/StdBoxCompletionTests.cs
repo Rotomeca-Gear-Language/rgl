@@ -9,7 +9,7 @@ public class StdBoxCompletionTests
     private static IReadOnlyList<CompletionItem> Complete(string beforeCursor)
     {
         using var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         var text = "forge: gears\ndescription: ''\n\ngear nom(int n): int {\n    " + beforeCursor + "\n    return n;\n}\n";
         var path = directory.File("test.forge", text);
         var line = text[..text.IndexOf(beforeCursor, StringComparison.Ordinal)].Count(c => c == '\n');

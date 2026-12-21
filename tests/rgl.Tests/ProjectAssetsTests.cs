@@ -16,7 +16,7 @@ public class ProjectAssetsTests
         var entry = directory.File("main.rgl", "!train |> done;");
         directory.File("front/html/index.html", "page");
         var project = new RglProject(directory.Path, entry,
-            new ProjectManifest("web", "1", null, "0", Assets: ["front/html/**"]));
+            new ProjectManifest("web", "1", null, "A.a", Assets: ["front/html/**"]));
         var diagnostics = new DiagnosticBag();
 
         var built = BuildPipeline.Run(project, cache.Path, BuildOutput.Executable, BuildProfile.Debug, ZigToolchain.Locate(cache.Path), diagnostics);
@@ -34,7 +34,7 @@ public class ProjectAssetsTests
         directory.File("front/html/base/layout.html", "layout");
         directory.File("front/css/site.css", "css");
         directory.File("out/debug/ancien.html", "ancien");
-        var manifest = new ProjectManifest("web", "1", null, "0", Assets: ["front/html/**"]);
+        var manifest = new ProjectManifest("web", "1", null, "A.a", Assets: ["front/html/**"]);
         var project = new RglProject(directory.Path, directory.File("main.rgl", "!train |> done;"), manifest);
         var diagnostics = new DiagnosticBag();
 
@@ -53,7 +53,7 @@ public class ProjectAssetsTests
     {
         using var directory = new TempDirectory();
         var project = new RglProject(directory.Path, directory.File("main.rgl", "!train |> done;"),
-            new ProjectManifest("web", "1", null, "0", Assets: ["front/html/**"]));
+            new ProjectManifest("web", "1", null, "A.a", Assets: ["front/html/**"]));
         var diagnostics = new DiagnosticBag();
 
         Assert.Null(ProjectAssets.Resolve(project, diagnostics));

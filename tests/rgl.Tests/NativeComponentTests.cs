@@ -252,7 +252,7 @@ public class NativeComponentTests
     {
         using var project = Project("import Texte;\ntrain 42 |> Texte.cree !> [$ 1] |> Texte.lit !> [$ 1] |> $ 0;\n",
             "forge: gears\ndescription: \"safe\"\nguard cree(int n): ptr<int>;\nguard lit(ptr<int> p): int;\n", components: false);
-        File.WriteAllText(Path.Combine(project.Path, "rgl.json"), "{\"name\":\"test\",\"version\":\"0.1.0\",\"rgl\":\"0\",\"safe\":true}");
+        File.WriteAllText(Path.Combine(project.Path, "rgl.json"), "{\"name\":\"test\",\"version\":\"0.1.0\",\"rgl\":\"A.a\",\"safe\":true}");
         File.WriteAllText(Path.Combine(project.Path, "cree.rgl.cpp"), "// pas compilé : refus sémantique");
         File.WriteAllText(Path.Combine(project.Path, "lit.rgl.cpp"), "// pas compilé : refus sémantique");
         var compile = Run(null, project.Path, "compile", "main.rgl");

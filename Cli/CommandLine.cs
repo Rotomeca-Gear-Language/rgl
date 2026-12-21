@@ -53,6 +53,9 @@ internal enum CommandKind
     /// <summary><c>rgl run script [-- arguments]</c> : compile puis exécute un script de l'index.</summary>
     Run,
 
+    /// <summary><c>rgl migrate [-d dossier]</c> : met un projet écrit pour une majeure plus ancienne au niveau de ce compilateur.</summary>
+    Migrate,
+
     /// <summary><c>rgl setup</c> : installe Zig (et OpenSSL) à côté de l'exécutable et propose de l'ajouter au PATH.</summary>
     Setup,
 }
@@ -160,7 +163,8 @@ internal sealed record CommandLine(
     PackageAction PackageCommand = PackageAction.Restore,
     IReadOnlyList<string>? PackageArguments = null,
     bool DryRun = false,
-    bool AsPackage = false)
+    bool AsPackage = false,
+    bool OldCompiler = false)
 {
     /// <summary>Les arguments d'une commande de paquets ; vide s'il n'y en a pas.</summary>
     public IReadOnlyList<string> PackageArguments { get; init; } = PackageArguments ?? [];
@@ -198,6 +202,8 @@ internal static class CommandLineParser
                 return ParseCheck(args, diagnostics);
             case "cache":
                 return ParseCache(args, diagnostics);
+            case "migrate":
+                return ParseMigrate(args, diagnostics);
             case "descriptor":
                 return ParseDescriptor(args, diagnostics);
             case "compile":
@@ -235,9 +241,18 @@ internal static class CommandLineParser
             case "lsp":
                 return ParseNoArguments(CommandKind.LanguageServer, args, diagnostics);
             default:
-                diagnostics.Error($"commande inconnue « {args[0]} » (commandes : init, setup, compile, exec, run, add, remove, restore, tree, outdated, update, publish, search, index, check, cache, descriptor, doc, format, precast, lsp)");
+                diagnostics.Error($"commande inconnue « {args[0]} » (commandes : init, setup, compile, exec, migrate, run, add, remove, restore, tree, outdated, update, publish, search, index, check, cache, descriptor, doc, format, precast, lsp)");
                 return null;
         }
+    }
+
+    /// <summary>Analyse <c>rgl migrate [-d dossier]</c>.</summary>
+    private static CommandLine? ParseMigrate(IReadOnlyList<string> args, DiagnosticBag diagnostics)
+    {
+        if (args.Count == 1) return new CommandLine(CommandKind.Migrate);
+        if (args.Count == 3 && args[1] == "-d") return new CommandLine(CommandKind.Migrate, Directory: args[2]);
+        diagnostics.Error("usage : rgl migrate [-d dossier]");
+        return null;
     }
 
     /// <summary>Analyse <c>rgl search [terme]</c>.</summary>
@@ -642,6 +657,7 @@ internal static class CommandLineParser
         var explainOptimizations = false;
         var release = false;
         var locked = false;
+        var oldCompiler = false;
         string? profileName = null;
         IReadOnlyList<string> programArgs = [];
         var ok = true;
@@ -690,6 +706,9 @@ internal static class CommandLineParser
                     break;
                 case "--locked":
                     locked = true;
+                    break;
+                case "--old-compiler":
+                    oldCompiler = true;
                     break;
                 case "--explain-vectorization":
                     explainVectorization = true;
@@ -745,6 +764,6 @@ internal static class CommandLineParser
             return null;
         }
 
-        return new CommandLine(command, file, directory, emitCpp, programArgs, release, emitAsm, ExplainVectorization: explainVectorization, Profile: profileName, CountAllocations: countAllocations, Timings: timings, ExplainOptimizations: explainOptimizations, Locked: locked);
+        return new CommandLine(command, file, directory, emitCpp, programArgs, release, emitAsm, ExplainVectorization: explainVectorization, Profile: profileName, CountAllocations: countAllocations, Timings: timings, ExplainOptimizations: explainOptimizations, Locked: locked, OldCompiler: oldCompiler);
     }
 }

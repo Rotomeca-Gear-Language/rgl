@@ -245,7 +245,7 @@ public class ModulesTests
         // Sans manifeste : seul « out » est exclu, « vendor » est un doublon.
         Assert.Equal(CliRunner.Failure, RunWith(null, project.Path, cache.Path, "compile", "-d", ".", "--emit-cpp").ExitCode);
 
-        project.File("rgl.json", "{\"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\", \"exclude\": [\"out\", \"vendor\"]}");
+        project.File("rgl.json", "{\"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\", \"exclude\": [\"out\", \"vendor\"]}");
         var compile = RunWith(null, project.Path, cache.Path, "compile", "-d", ".", "--emit-cpp");
 
         Assert.Equal("", compile.Error);

@@ -10,7 +10,7 @@ public class NavigationTests
     private static (SemanticDocument Document, TempDirectory Directory, int Offset) Open(string main, params (string Name, string Content)[] files)
     {
         var directory = new TempDirectory();
-        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\" }");
+        directory.File("rgl.json", "{ \"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\" }");
         foreach (var (name, content) in files) directory.File(name, content);
         var offset = main.IndexOf('|');
         var text = main.Remove(offset, 1);

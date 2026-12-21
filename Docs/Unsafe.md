@@ -1,5 +1,7 @@
 # Mémoire et frontière SoA — A2.4
 
+> ⚠ **Instable** : cette fonctionnalité est hors de la promesse de compatibilité et peut changer dans une version mineure (voir `contexte/Politique de versions.md`). Un programme qui l'emploie avertit (W072) tant que `rgl.json` n'écrit pas `"unstable": true`.
+
 Les blueprints sont différés après la v1, selon les besoins.
 
 ## Pointeurs

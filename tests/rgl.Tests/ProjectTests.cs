@@ -51,7 +51,7 @@ public class ProjectInitializerTests
         var manifest = ProjectManifest.Load(Path.Combine(dir.Path, "rgl.json"), diagnostics);
 
         Assert.Empty(diagnostics.Items);
-        Assert.Equal(new ProjectManifest(Path.GetFileName(dir.Path), "1.0.0", null, ProjectManifest.SupportedLanguageVersion), manifest with { Exclude = ProjectManifest.DefaultExclude });
+        Assert.Equal(new ProjectManifest(Path.GetFileName(dir.Path), "1.0.0", null, RglVersion.CurrentRequirement), manifest with { Exclude = ProjectManifest.DefaultExclude });
         Assert.Equal(["out"], manifest!.Exclude);
     }
 
@@ -90,9 +90,9 @@ public class ProjectManifestTests
     [Fact]
     public void L_icone_est_facultative()
     {
-        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "0" });
+        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "A.a" });
         Assert.Empty(diagnostics.Items);
-        Assert.Equal(new ProjectManifest("p", "1.0.0", null, "0"), manifest);
+        Assert.Equal(new ProjectManifest("p", "1.0.0", null, "A.a"), manifest);
     }
 
     [Theory]
@@ -102,8 +102,8 @@ public class ProjectManifestTests
     public void Le_mode_de_debordement_se_lit_dans_overflow(string? overflow, string expected)
     {
         var (manifest, diagnostics) = overflow is null
-            ? Load(new { name = "p", version = "1.0.0", rgl = "0" })
-            : Load(new { name = "p", version = "1.0.0", rgl = "0", overflow });
+            ? Load(new { name = "p", version = "1.0.0", rgl = "A.a" })
+            : Load(new { name = "p", version = "1.0.0", rgl = "A.a", overflow });
 
         Assert.Empty(diagnostics.Items);
         Assert.Equal(Enum.Parse<OverflowMode>(expected), manifest!.Overflow);
@@ -112,18 +112,18 @@ public class ProjectManifestTests
     [Fact]
     public void La_limite_de_recursion_se_lit_dans_recursion()
     {
-        Assert.Equal(200u, Load(new { name = "p", version = "1.0.0", rgl = "0" }).Manifest!.RecursionLimit);
-        Assert.Equal(500u, Load(new { name = "p", version = "1.0.0", rgl = "0", recursion = 500 }).Manifest!.RecursionLimit);
-        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "0", recursion = "infinite" }).Manifest!.RecursionLimit);
+        Assert.Equal(200u, Load(new { name = "p", version = "1.0.0", rgl = "A.a" }).Manifest!.RecursionLimit);
+        Assert.Equal(500u, Load(new { name = "p", version = "1.0.0", rgl = "A.a", recursion = 500 }).Manifest!.RecursionLimit);
+        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "A.a", recursion = "infinite" }).Manifest!.RecursionLimit);
     }
 
     [Fact]
     public void Le_mode_sur_se_lit_dans_safe()
     {
-        Assert.False(Load(new { name = "p", version = "1.0.0", rgl = "0" }).Manifest!.Safe);
-        Assert.True(Load(new { name = "p", version = "1.0.0", rgl = "0", safe = true }).Manifest!.Safe);
+        Assert.False(Load(new { name = "p", version = "1.0.0", rgl = "A.a" }).Manifest!.Safe);
+        Assert.True(Load(new { name = "p", version = "1.0.0", rgl = "A.a", safe = true }).Manifest!.Safe);
 
-        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "0", safe = "oui" });
+        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "A.a", safe = "oui" });
         Assert.Null(manifest);
         Assert.Contains(diagnostics.Items, d => d.Message.Contains("safe"));
     }
@@ -131,10 +131,10 @@ public class ProjectManifestTests
     [Fact]
     public void Les_boucles_bornees_se_lisent_dans_loop()
     {
-        Assert.False(Load(new { name = "p", version = "1.0.0", rgl = "0" }).Manifest!.BoundedLoops);
-        Assert.False(Load(new { name = "p", version = "1.0.0", rgl = "0", loop = "free" }).Manifest!.BoundedLoops);
-        Assert.True(Load(new { name = "p", version = "1.0.0", rgl = "0", loop = "safe" }).Manifest!.BoundedLoops);
-        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "0", loop = "vite" }).Manifest);
+        Assert.False(Load(new { name = "p", version = "1.0.0", rgl = "A.a" }).Manifest!.BoundedLoops);
+        Assert.False(Load(new { name = "p", version = "1.0.0", rgl = "A.a", loop = "free" }).Manifest!.BoundedLoops);
+        Assert.True(Load(new { name = "p", version = "1.0.0", rgl = "A.a", loop = "safe" }).Manifest!.BoundedLoops);
+        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "A.a", loop = "vite" }).Manifest);
     }
 
     [Theory]
@@ -143,7 +143,7 @@ public class ProjectManifestTests
     [InlineData("\"beaucoup\"")]
     public void Une_limite_de_recursion_invalide_est_une_erreur(string value)
     {
-        var (manifest, diagnostics) = Load($"{{\"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"0\", \"recursion\": {value}}}");
+        var (manifest, diagnostics) = Load($"{{\"name\": \"p\", \"version\": \"1.0.0\", \"rgl\": \"A.a\", \"recursion\": {value}}}");
 
         Assert.Null(manifest);
         Assert.Contains("recursion", Assert.Single(diagnostics.Items).Message);
@@ -152,7 +152,7 @@ public class ProjectManifestTests
     [Fact]
     public void Un_mode_de_debordement_inconnu_est_une_erreur()
     {
-        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "0", overflow = "parfois" });
+        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "A.a", overflow = "parfois" });
 
         Assert.Null(manifest);
         Assert.Contains("overflow", Assert.Single(diagnostics.Items).Message);
@@ -161,23 +161,23 @@ public class ProjectManifestTests
     [Fact]
     public void Le_debordement_se_regle_par_profil()
     {
-        var both = Load(new { name = "p", version = "1.0.0", rgl = "0", overflow = new { debug = "checked", release = "unchecked" } }).Manifest!;
+        var both = Load(new { name = "p", version = "1.0.0", rgl = "A.a", overflow = new { debug = "checked", release = "unchecked" } }).Manifest!;
         Assert.Equal((Rgl.IR.OverflowMode.Checked, Rgl.IR.OverflowMode.Unchecked), (both.OverflowFor(release: false), both.OverflowFor(release: true)));
 
         // Un profil absent suit celui de debug ; une chaîne vaut pour les deux.
-        var onlyDebug = Load(new { name = "p", version = "1.0.0", rgl = "0", overflow = new { debug = "unchecked" } }).Manifest!;
+        var onlyDebug = Load(new { name = "p", version = "1.0.0", rgl = "A.a", overflow = new { debug = "unchecked" } }).Manifest!;
         Assert.Equal((Rgl.IR.OverflowMode.Unchecked, Rgl.IR.OverflowMode.Unchecked), (onlyDebug.OverflowFor(release: false), onlyDebug.OverflowFor(release: true)));
-        var plain = Load(new { name = "p", version = "1.0.0", rgl = "0", overflow = "unchecked" }).Manifest!;
+        var plain = Load(new { name = "p", version = "1.0.0", rgl = "A.a", overflow = "unchecked" }).Manifest!;
         Assert.Equal(Rgl.IR.OverflowMode.Unchecked, plain.OverflowFor(release: true));
 
-        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "0", overflow = new { debug = "parfois" } }).Manifest);
-        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "0", overflow = new { test = "checked" } }).Manifest);
+        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "A.a", overflow = new { debug = "parfois" } }).Manifest);
+        Assert.Null(Load(new { name = "p", version = "1.0.0", rgl = "A.a", overflow = new { test = "checked" } }).Manifest);
     }
 
     [Fact]
     public void Une_cle_inconnue_avertit()
     {
-        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "0", auteur = "moi" });
+        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "A.a", auteur = "moi" });
         Assert.NotNull(manifest);
         var warning = Assert.Single(diagnostics.Items);
         Assert.Equal(DiagnosticLevel.Warning, warning.Level);
@@ -187,7 +187,7 @@ public class ProjectManifestTests
     [Fact]
     public void Les_ressources_sont_des_motifs_relatifs()
     {
-        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "0", assets = new[] { "front/html/**", "public/favicon.ico" } });
+        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "A.a", assets = new[] { "front/html/**", "public/favicon.ico" } });
 
         Assert.Empty(diagnostics.Items);
         Assert.Equal(["front/html/**", "public/favicon.ico"], manifest!.Assets);
@@ -199,7 +199,7 @@ public class ProjectManifestTests
     [InlineData("C:/absolu")]
     public void Une_ressource_ne_sort_pas_du_projet(string asset)
     {
-        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "0", assets = new[] { asset } });
+        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "A.a", assets = new[] { asset } });
 
         Assert.Null(manifest);
         Assert.True(diagnostics.HasErrors);
@@ -208,18 +208,18 @@ public class ProjectManifestTests
     [Fact]
     public void Une_icone_introuvable_avertit()
     {
-        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "0", icon = "absente.png" });
+        var (manifest, diagnostics) = Load(new { name = "p", version = "1.0.0", rgl = "A.a", icon = "absente.png" });
         Assert.NotNull(manifest);
         Assert.Equal(DiagnosticLevel.Warning, Assert.Single(diagnostics.Items).Level);
     }
 
     [Theory]
-    [InlineData("""{ "version": "1.0.0", "rgl": "0" }""")]
-    [InlineData("""{ "name": "p", "rgl": "0" }""")]
+    [InlineData("""{ "version": "1.0.0", "rgl": "A.a" }""")]
+    [InlineData("""{ "name": "p", "rgl": "A.a" }""")]
     [InlineData("""{ "name": "p", "version": "1.0.0" }""")]
     [InlineData("""{ "name": "p", "version": "1.0.0", "rgl": "1" }""")]
-    [InlineData("""{ "name": "", "version": "1.0.0", "rgl": "0" }""")]
-    [InlineData("""{ "name": 3, "version": "1.0.0", "rgl": "0" }""")]
+    [InlineData("""{ "name": "", "version": "1.0.0", "rgl": "A.a" }""")]
+    [InlineData("""{ "name": 3, "version": "1.0.0", "rgl": "A.a" }""")]
     [InlineData("""["p"]""")]
     [InlineData("""{ "name": """)]
     public void Manifestes_invalides(string json)

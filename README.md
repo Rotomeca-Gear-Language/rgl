@@ -128,7 +128,7 @@ Options de `compile` et `exec` : `-d <dossier>`, `--release` (le plus rapide), `
 {
     "name": "bonjour",
     "version": "1.0.0",
-    "rgl": "0",
+    "rgl": "A.a",
     "exclude": ["out"]
 }
 ```

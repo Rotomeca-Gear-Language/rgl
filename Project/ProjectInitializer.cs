@@ -223,7 +223,7 @@ internal static class ProjectInitializer
             writer.WriteStartObject();
             writer.WriteString("name", name);
             writer.WriteString("version", "1.0.0");
-            writer.WriteString("rgl", ProjectManifest.SupportedLanguageVersion);
+            writer.WriteString("rgl", RglVersion.CurrentRequirement);
             // Les dossiers où la recherche des fichiers .forge ne descend pas.
             writer.WriteStartArray("exclude");
             foreach (var folder in ProjectManifest.DefaultExclude) writer.WriteStringValue(folder);

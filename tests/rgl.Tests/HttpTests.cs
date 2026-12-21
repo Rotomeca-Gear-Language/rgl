@@ -36,7 +36,7 @@ public class HttpTests
         var port = FreePort();
         var staticRoot = Path.Combine(directory.Path, "public").Replace('\\', '/');
         directory.File("public/site.css", "body { color: green; }");
-        directory.File("rgl.json", "{\"name\":\"http-test\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"http-test\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", $$"""
             use <Http> only {HttpRequest, HttpResponse, HttpServer, WebSocketMessage};
 
@@ -65,7 +65,7 @@ public class HttpTests
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(d => d.Format("."))));
 
         using var clientDirectory = new TempDirectory();
-        clientDirectory.File("rgl.json", "{\"name\":\"http-client-test\",\"version\":\"1\",\"rgl\":\"0\"}");
+        clientDirectory.File("rgl.json", "{\"name\":\"http-client-test\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         clientDirectory.File("main.rgl", $$"""
             use <HttpClient> only {HttpClient, HttpClientResponse};
             guard run(): void {
@@ -155,7 +155,7 @@ public class HttpTests
             },
         })!) Assert.True(openssl.WaitForExit(10_000) && openssl.ExitCode == 0, openssl.StandardError.ReadToEnd());
 
-        directory.File("rgl.json", "{\"name\":\"https-test\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"https-test\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", $$"""
             use <Http> only {HttpRequest, HttpResponse, HttpServer, WebSocketMessage};
             gear home(HttpRequest request): HttpResponse => HttpResponse.text('secure');
@@ -175,7 +175,7 @@ public class HttpTests
         Assert.True(built is not null, string.Join("\n", diagnostics.Items.Select(d => d.Format("."))));
 
         using var clientDirectory = new TempDirectory();
-        clientDirectory.File("rgl.json", "{\"name\":\"https-client-test\",\"version\":\"1\",\"rgl\":\"0\"}");
+        clientDirectory.File("rgl.json", "{\"name\":\"https-client-test\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         clientDirectory.File("main.rgl", $$"""
             use <HttpClient> only {HttpClient, HttpClientResponse};
             guard run(): void {
@@ -227,7 +227,7 @@ public class HttpTests
     {
         using var directory = new TempDirectory();
         var port = FreePort();
-        directory.File("rgl.json", "{\"name\":\"http-workers-test\",\"version\":\"1\",\"rgl\":\"0\"}");
+        directory.File("rgl.json", "{\"name\":\"http-workers-test\",\"version\":\"1\",\"rgl\":\"A.a\"}");
         directory.File("main.rgl", $$"""
             use <Http> only {HttpRequest, HttpResponse, HttpServer};
             @trusted

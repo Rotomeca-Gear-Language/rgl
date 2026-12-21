@@ -1,5 +1,7 @@
 # Intégration C++ — A2.3
 
+> ⚠ **Instable** : cette fonctionnalité est hors de la promesse de compatibilité et peut changer dans une version mineure (voir `contexte/Politique de versions.md`). Un programme qui l'emploie avertit (W072) tant que `rgl.json` n'écrit pas `"unstable": true`.
+
 Le C++ du composant est compilé dans une unité séparée avec les exceptions.
 Le programme RGL reste compilé sans exceptions. Pour un guard, une exception devient une
 `std.NativeError` contenant `message`, `where` (l’appel RGL) et `callee`.
