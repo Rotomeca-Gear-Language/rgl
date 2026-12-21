@@ -183,6 +183,47 @@ public class DeprecatedEverywhereTests
         Assert.Contains(found, w => w.Contains("aire"));
     }
 
+    [Fact]
+    public void Un_champ_obsolete_repris_par_un_spread_avertit_toujours()
+    {
+        var found = Deprecations("""
+            mold Base {
+                string nom;
+                @deprecated("Utiliser nom")
+                string pseudo: "";
+            }
+
+            mold Joueur {
+                ...Base;
+                int niveau;
+            }
+
+            gear lire(Joueur j): string => j.pseudo;
+            gear creer(): Joueur => {nom: "a", niveau: 1, pseudo: "b"};
+            train |> done;
+            """);
+
+        Assert.Equal(2, found.Length);
+        Assert.All(found, w => Assert.Contains("pseudo", w));
+    }
+
+    [Fact]
+    public void Un_mold_generique_obsolete_avertit_a_l_usage_de_son_nom()
+    {
+        var found = Deprecations("""
+            @deprecated("Utiliser Couple")
+            mold Paire<T> { T a; T b; }
+
+            gear premier(Paire<int> p): int => p.a;
+            gear creer(): Paire<int> => new Paire {a: 1, b: 2};
+            train |> done;
+            """);
+
+        Assert.NotEmpty(found);
+        Assert.All(found, w => Assert.Contains("Paire", w));
+        Assert.Equal(3, found.Length);
+    }
+
     [Theory]
     [InlineData("mold M {\n    @tap(`x` -> console)\n    int x;\n}\ntrain |> done;")]
     [InlineData("enum E {\n    @async\n    A,\n    B,\n}\ntrain |> done;")]

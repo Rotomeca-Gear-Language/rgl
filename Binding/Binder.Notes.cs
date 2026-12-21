@@ -62,6 +62,11 @@ internal sealed partial class Binder
     /// <summary>L'étendue entière de chaque déclaration obsolète : un usage écrit à l'intérieur ne prévient pas, comme depuis un gear obsolète.</summary>
     private readonly List<SourceSpan> _deprecatedRegions = [];
 
+    /// <summary>Pour un champ repris par <c>...Autre</c>, la déclaration du champ d'origine : c'est elle qui porte <c>@deprecated</c>.</summary>
+    private readonly Dictionary<MoldFieldSymbol, SourceSpan> _fieldOrigins = [];
+
+    private SourceSpan _FieldDeclaration(MoldFieldSymbol field) => _fieldOrigins.TryGetValue(field, out var origin) ? origin : field.Declaration;
+
     /// <summary>Les usages déjà signalés : une même écriture peut être liée plusieurs fois.</summary>
     private readonly HashSet<SourceSpan> _deprecationWarned = [];
 

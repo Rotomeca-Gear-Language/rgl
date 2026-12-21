@@ -546,6 +546,7 @@ internal sealed partial class Binder
             return null;
         }
 
+        _WarnDeprecatedUse(generic.Declaration.Name.Span, named.Name.Name, named.Name.Span);
         var environment = _BindGenericArguments(named.Name.Name, named.Span, generic.Namespace, generic.Declaration.TypeParameters!, named.TypeArguments, null, null);
         return environment is null ? null : _InstantiateMold(generic, environment, named.Span);
     }
@@ -556,6 +557,7 @@ internal sealed partial class Binder
     /// </summary>
     private IrType? _InferMoldType(GenericMold generic, AstTypes.NamedType named, IReadOnlyList<(string Name, IrExpression Value)> entries)
     {
+        _WarnDeprecatedUse(generic.Declaration.Name.Span, named.Name.Name, named.Name.Span);
         var fields = generic.Declaration.Members.OfType<MoldField>().ToArray();
         var environment = _BindGenericArguments(named.Name.Name, named.Span, generic.Namespace, generic.Declaration.TypeParameters!, null, null, null, (env, conflicts) =>
         {
