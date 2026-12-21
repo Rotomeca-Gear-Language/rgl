@@ -140,7 +140,7 @@ internal sealed partial class Binder
         var error = new MoldType(_parseError);
         if (call.Arguments.Count != 1)
         {
-            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"{(parse ? "parseJson" : "toJson")} attend un seul argument, pas {call.Arguments.Count}", "un argument",
+            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"{(parse ? "parseJson" : "toJson")} attend un seul argument, pas {call.Arguments.Count} argument(s)", "un argument",
                 parse ? "par exemple : parseJson<Config>(texte)" : "par exemple : toJson(config)");
             return null;
         }

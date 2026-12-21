@@ -70,7 +70,7 @@ internal sealed partial class Binder
     {
         if (call.Arguments.Count != 1)
         {
-            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"ArenaPool.set attend une valeur, pas {call.Arguments.Count} arguments", "une valeur",
+            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"ArenaPool.set attend une valeur, pas {call.Arguments.Count} argument(s)", "une valeur",
                 "par exemple : var nombres: ArenaPool.set(plages ||> double);");
             return null;
         }

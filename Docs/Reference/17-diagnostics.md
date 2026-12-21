@@ -105,7 +105,7 @@ Extrait de `Diagnostics/DiagnosticCodes.cs` (E = erreur, W = avertissement, I = 
 | E081 | Deux bras de `match` pour le même cas, ou deux `default`. |
 | E082 | `match` sans `default` qui ne couvre pas tous les cas. |
 | E083 | Enum mal formé : vide, variante en double, type sous-jacent qui n'est pas un primitif. |
-| E084 |  |
+| E084 | Valeurs d'enum : toutes ou aucune selon que le type est écrit, connues à la compilation, du type sous-jacent, sans doublon. |
 | E085 | Cast impossible : types sans relation, ou conversion que `as` ne fait pas (texte vers nombre). |
 | E086 | Valeur connue à la compilation qui ne tient pas dans le type d'un cast, ou hors des bornes d'un type borné. |
 | E087 | Type borné mal formé : type non numérique, borne inconnue à la compilation ou du mauvais type, borne basse au-dessus de la haute. |
@@ -121,17 +121,17 @@ Extrait de `Diagnostics/DiagnosticCodes.cs` (E = erreur, W = avertissement, I = 
 | E097 | Point de reprise `^N` déjà posé dans le train, ou devant autre chose qu'un gear ou un guard à un seul paramètre. |
 | E098 | Reprise `^N` vers un point inconnu, ou que le chemin n'a pas encore passé. |
 | E099 | Limite de tours ou de reprises nulle, ou trop grande (`*<0>`, `^1<0>`). |
-| E100 |  |
-| E101 |  |
-| E102 |  |
-| E103 |  |
-| E104 |  |
+| E100 | Intervalle invalide : borne ou pas qui n'est pas un entier, bornes sans type commun, pas nul, ou pas qui va dans l'autre sens que des bornes connues (`[10..0 by 2]`). |
+| E101 | `mut` mal placé : sur une constante, sur un type qui n'est ni un tableau, ni un mold, ni un dictionnaire, sur un paramètre de train, sur un paramètre de lambda hors d'un parcours, ou un gear à paramètre `mut` passé comme une lambda. |
+| E102 | Argument d'un paramètre `mut` qui n'est pas une variable `mut` du même type, ou passé deux fois au même appel ; parcours qui modifie sur place autre chose qu'une variable `mut`. |
+| E103 | Un nom désigne deux choses dans un fichier : train, gear, mold, enum, ingot, constante ou import partagent un seul espace de noms (`as` renomme un import qui gêne). |
+| E104 | Déclaration qui n'est pas à sa place : commune écrite après un train nommé, déclaration qu'un fichier de ce genre ne contient pas, train nommé hors d'un fichier `forge: train`. |
 | E105 | Le fichier `.rgl` d'entrée n'a pas d'en-tête. |
 | E106 | Genre de fichier inconnu après `forge:`. |
 | E107 | Import d'un fichier introuvable, ou ambigu. |
 | E108 | Imports circulaires : le graphe des fichiers doit être sans cycle. |
 | E109 | `import X only {nom}` d'un nom que le fichier importé ne déclare pas. |
-| E110 |  |
+| E110 | Un train appelle un train qui n'est pas écrit au-dessus de lui, ou une déclaration commune appelle un train du fichier. |
 | E111 | Un train dont les fins n'ont pas de type commun. |
 | E112 | Fichier `forge: train` sans train par défaut, ou bloc de train sans train. |
 | E113 | `export {nom}` d'un nom que l'index de la box n'a pas importé. |
@@ -168,8 +168,8 @@ Extrait de `Diagnostics/DiagnosticCodes.cs` (E = erreur, W = avertissement, I = 
 | E144 | Un en-tête C d'un fichier `forge: native` que Clang ne lit pas : il a une erreur, ou la chaîne de compilation manque. |
 | E145 | Un composant écrit en C++ (`guard f(…): T;` et son fichier `.rgl.cpp`) mal déclaré : pas de fichier, pas un guard, un type ou une option qu'il ne prend pas encore en charge. |
 | E146 | Le C++ d'un fichier `.rgl.cpp` que Clang refuse : c'est une erreur du fichier de l'utilisateur, pas un bug du transpileur. |
-| E147 |  |
-| E148 |  |
+| E147 | Opération mémoire brute refusée : hors d'un gear `unsafe`, ou sur une valeur qui n'est pas un pointeur libérable. |
+| E148 | Un tableau doit être empaqueté (`pack`) avant de passer au C++. |
 | E149 | Bloc C++ mal formé ou signature native incompatible. |
 | E150 | Code natif ou contrat de confiance interdit par le manifeste. |
 | E151 | Contrat @trusted invalide ou incohérent. |
@@ -180,7 +180,7 @@ Extrait de `Diagnostics/DiagnosticCodes.cs` (E = erreur, W = avertissement, I = 
 | E156 | Le contenu d'un paquet n'est pas celui que `rgl.lock` a enregistré (hash différent). |
 | E157 | Dépendance mal écrite, manifeste de paquet invalide, archive refusée, `rgl.lock` illisible ou périmé. |
 | E158 | Deux versions d'un même paquet sont demandées : une seule vit dans le programme. |
-| E159 |  |
+| E159 | Des paquets qui se demandent les uns les autres. |
 | E160 | E160 : `import package` d'un nom inconnu, ambigu ou qui n'est pas une dépendance du fichier. |
 | E161 | E161 : un paquet lie une bibliothèque précompilée sans que le projet l'autorise (`package-trust.binaries`). |
 | E162 | E162 : l'index de découverte est introuvable, illisible ou invalide, ou une entrée du dépôt d'index l'est. |
@@ -207,7 +207,7 @@ Extrait de `Diagnostics/DiagnosticCodes.cs` (E = erreur, W = avertissement, I = 
 | W011 | Coalescence ou accès sûr inutile : la valeur n'est jamais `null` (ou jamais vide, ou toujours vide). |
 | W012 | `switch` sur un enum, sans `default`, qui ne couvre pas toutes les variantes. |
 | W013 | Cast inutile : la valeur a déjà le type visé. |
-| W014 |  |
+| W014 | Déplacement impossible (`::`, `<-|`) : la variable est une constante, un paramètre, une variable capturée par une lambda, ou sa valeur doit être convertie ; elle est copiée, mais le nom source est libéré. |
 | W015 | Un nom déclaré par l'utilisateur masque un nom pris dans la std. |
 | W016 | Un flux de fichier déclaré `const` : il a un état interne qui change à chaque lecture. |
 | W041 | Parcours d'un tableau de molds dont un champ est un tableau : cette colonne n'est pas aplatie. |

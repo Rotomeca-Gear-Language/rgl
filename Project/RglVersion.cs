@@ -111,8 +111,7 @@ internal readonly record struct RglVersion(uint Major, uint Minor, uint? Patch =
 
         if (wanted.Major < Major)
             diagnostics.Error(
-                $"{subject} est écrit pour la majeure {_Letters(wanted.Major, 'A')} (« rgl » : {wanted}) et ce compilateur est {this} : une majeure peut casser des programmes. " +
-                "« rgl migrate » et le lancement du compilateur de la majeure demandée ne sont pas encore pris en charge",
+                $"{subject} est écrit pour la majeure {_Letters(wanted.Major, 'A')} (« rgl » : {wanted}) et ce compilateur est {this} : une majeure peut casser des programmes (« rgl migrate » met un projet à jour, « --old-compiler » le compile avec le compilateur de sa majeure)",
                 path, DiagnosticCodes.LanguageVersion);
         else
             diagnostics.Error($"{subject} demande rgl {wanted} (clé « rgl ») et ce compilateur est {this} : installe une version plus récente", path, DiagnosticCodes.LanguageVersion);

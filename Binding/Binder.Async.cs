@@ -269,7 +269,7 @@ internal sealed partial class Binder
         {
             if (written is not AstTypes.PrimitiveType { Keyword: TokenKind.VoidKeyword })
             {
-                _Error(written.Span, DiagnosticCodes.FireReturnType, $"« {gear.Name.Name} » est @fire : il renvoie void, personne ne lira son résultat", "pas void",
+                _Error(written.Span, DiagnosticCodes.FireReturnType, $"« {gear.Name.Name} » est @fire : il doit renvoyer void, personne ne lira son résultat", "pas void",
                     "un gear @fire s'écrit « : void » ; pour obtenir un résultat, utilise @async et await");
                 return null;
             }
@@ -424,7 +424,7 @@ internal sealed partial class Binder
         var expected = isRead ? 1 : 2;
         if (call.Arguments.Count != expected)
         {
-            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"{name} attend {(isRead ? "un chemin" : "un chemin et un texte ou des octets")}, pas {call.Arguments.Count} arguments", "arguments",
+            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"{name} attend {(isRead ? "un chemin" : "un chemin et un texte ou des octets")}, pas {call.Arguments.Count} argument(s)", "arguments",
                 isRead ? "par exemple : var t: await readAsync('a.txt');" : "par exemple : await writeAsync('a.txt', 'texte');");
             return null;
         }
@@ -501,7 +501,7 @@ internal sealed partial class Binder
     {
         if (call.Arguments.Count != 1)
         {
-            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"whenAny attend un tableau de promesses, pas {call.Arguments.Count} arguments", "un tableau", "par exemple : var premiere: await whenAny([a, b]);");
+            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"whenAny attend un tableau de promesses, pas {call.Arguments.Count} argument(s)", "un tableau", "par exemple : var premiere: await whenAny([a, b]);");
             return null;
         }
         var promises = _BindExpression(call.Arguments[0]);
@@ -525,7 +525,7 @@ internal sealed partial class Binder
         }
         if (call.Arguments.Count != 1)
         {
-            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"sleep attend une durée, pas {call.Arguments.Count} arguments", "une durée",
+            _Error(call.Span, DiagnosticCodes.ArgumentCount, $"sleep attend une durée, pas {call.Arguments.Count} argument(s)", "une durée",
                 "par exemple : await sleep(500ms);");
             return null;
         }

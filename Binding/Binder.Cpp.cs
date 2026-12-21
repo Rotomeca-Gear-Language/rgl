@@ -55,7 +55,7 @@ internal sealed partial class Binder
         if (!_RequireUnsafe(cpp.Span)) return null;
         if (_currentGear is null)
         {
-            _Error(cpp.Span, DiagnosticCodes.InvalidCppBlock, "un bloc cpp s’écrit dans un gear unsafe ou @trusted", "pas de gear");
+            _Error(cpp.Span, DiagnosticCodes.InvalidCppBlock, "un bloc cpp s'écrit dans un gear unsafe ou @trusted", "pas de gear");
             return null;
         }
         var pure = _currentGear.IsPure && _currentGear.IsTrusted;

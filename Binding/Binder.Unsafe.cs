@@ -80,7 +80,7 @@ internal sealed partial class Binder
         {
             if (pointer.Element == PrimitiveType.Void || value is IrRawMemory { Operation: RawMemoryOperation.Address })
             {
-                _Error(syntax.Span, DiagnosticCodes.UnsafeRequired, "delete exige l'adresse d'un objet alloué avec new", "pointeur non libérable");
+                _Error(syntax.Span, DiagnosticCodes.UnsafeRequired, "delete exige un pointeur ptr ou uptr qui possède son objet", "pointeur non libérable");
                 return null;
             }
             return _BindPointerFree(syntax.Span, value);

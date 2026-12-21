@@ -129,7 +129,7 @@ internal sealed partial class Binder
             var (current, trustedPath) = pending.Pop();
             if (current.IsUnsafe && !trustedPath)
             {
-                _Error(span, DiagnosticCodes.UnsafeRequired, $"« {gear.Name} » atteint du code unsafe dans un train safe", "code non sûr");
+                _Error(span, DiagnosticCodes.UnsafeRequired, $"« {gear.Name} » atteint du code unsafe, que le mode sûr refuse", "code non sûr");
                 return;
             }
             if (current.Async == AsyncMode.Fire)
