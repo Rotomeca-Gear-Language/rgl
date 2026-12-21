@@ -163,6 +163,7 @@ W067 avertit quand il pèse 2 % du disque ou plus.
 | `loop` | `"free"` ou `"safe"` | `"safe"` refuse boucles non bornées, reprises sans limite et `goto` (E142) |
 | `profiles` | objet | Profils nommés (ci-dessous) |
 | `native` | objet | Réglages de compilation et de liaison du C/C++ (chapitre 12) |
+| `unstable` | booléen | Assume d'employer des fonctionnalités instables (Paper, HTTP, natif, `cpp {}`, `unsafe`, XML, `soa mold`, Crypto) : W072 se tait |
 | `no-trust`, `no-cpp` | booléens | Refusent `@trusted` / tout C++ (blocs `cpp`, `.rgl.cpp`, descriptors) |
 | `cpp-trust` | tableau de chemins `.forge` | Fichiers autorisés à utiliser le C++ malgré `no-cpp` |
 | `dependencies` | `{"github.com/alice/json": "1.2.0"}` | Paquets ; versions exactes seulement |

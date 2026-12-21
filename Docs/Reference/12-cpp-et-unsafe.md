@@ -1,5 +1,7 @@
 # 12. Intégration C et C++, `unsafe`, pointeurs
 
+> ⚠ **Instable** : cette fonctionnalité est hors de la promesse de compatibilité et peut changer dans une version mineure (voir `contexte/Politique de versions.md`). Un programme qui l'emploie avertit (W072) tant que `rgl.json` n'écrit pas `"unstable": true`.
+
 RGL est transpilé en C++ : il sait aussi **appeler** du C et du C++ existants. Les frontières de confiance sont explicites
 et vérifiées. Le programme RGL est compilé **sans exceptions** (`-fno-exceptions -fno-rtti`) ; tout code C++ à la main
 vit dans une unité séparée compilée **avec** les exceptions.

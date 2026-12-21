@@ -1,5 +1,7 @@
 # C++ intégré et frontières de confiance — A2.4B
 
+> ⚠ **Instable** : cette fonctionnalité est hors de la promesse de compatibilité et peut changer dans une version mineure (voir `contexte/Politique de versions.md`). Un programme qui l'emploie avertit (W072) tant que `rgl.json` n'écrit pas `"unstable": true`.
+
 Un bloc `cpp` contient du C++ source. Il est extrait dans une unité séparée,
 compilée avec les exceptions, puis appelé depuis le programme RGL.
 Il s’écrit dans un gear `unsafe`, ou dans une fonction annotée `@trusted`.

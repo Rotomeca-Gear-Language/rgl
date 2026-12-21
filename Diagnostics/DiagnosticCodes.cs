@@ -515,6 +515,12 @@ internal static class DiagnosticCodes
     /// <summary>E167 : l'ancien compilateur demandé par un projet n'a pas pu être récupéré, vérifié ou installé.</summary>
     public const string OldCompiler = "E167";
 
+    /// <summary>W072 : le projet emploie des fonctionnalités instables (hors de la promesse de compatibilité).</summary>
+    public const string UnstableFeature = "W072";
+
+    /// <summary>W073 : une version de sécurité (<c>s-A.a.N</c>) existe pour la version de ce compilateur.</summary>
+    public const string SecurityVersionAvailable = "W073";
+
     /// <summary>W071 : <c>link: dynamic</c> dans un fichier <c>forge: descriptor</c> : l'interface binaire du C++ n'est pas garantie entre deux compilateurs.</summary>
     public const string DynamicCppLink = "W071";
 

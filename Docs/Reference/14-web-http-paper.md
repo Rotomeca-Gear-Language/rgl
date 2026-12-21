@@ -1,5 +1,7 @@
 # 14. Web : HTTP et Paper
 
+> ⚠ **Instable** : cette fonctionnalité est hors de la promesse de compatibilité et peut changer dans une version mineure (voir `contexte/Politique de versions.md`). Un programme qui l'emploie avertit (W072) tant que `rgl.json` n'écrit pas `"unstable": true`.
+
 Ce chapitre couvre le serveur et le client HTTP (module `Http`, `HttpClient`, `Web`) et les pages réactives `.paper`. Détails complémentaires : `Docs/Http.md` et `Docs/Paper.md`.
 
 ## 14.1 Serveur HTTP

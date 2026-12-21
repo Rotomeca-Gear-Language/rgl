@@ -28,10 +28,11 @@ namespace Rgl.Cli;
 /// <param name="OldCompilers">D'où viennent les anciens compilateurs ; <see langword="null"/> pour les releases GitHub.</param>
 /// <param name="Launcher">Lance un ancien compilateur ; <see langword="null"/> pour un vrai processus.</param>
 /// <param name="Ask">Pose une question à l'utilisateur et rend sa réponse ; <see langword="null"/> sans terminal interactif.</param>
+/// <param name="Security">Les versions de sécurité connues ; <see langword="null"/> pour <see cref="SecurityReleases.Known"/>. Les tests y mettent les leurs.</param>
 /// <param name="DiskSize">La taille du disque du cache, en octets, qui remplace celle que le système donne ; sert aux tests de l'avertissement du cache.</param>
 internal sealed record CliContext(TextWriter Out, TextWriter Error, string WorkingDirectory, string CacheRoot, bool Color = false, ICompilerToolchain? Toolchain = null,
     Stream? Input = null, Stream? Output = null, long? DiskSize = null, IPackageSource? Packages = null, IGitRunner? Git = null, IIndexSource? Index = null, IGistSource? Gists = null,
-    RglVersion? Compiler = null, IToolchainSource? OldCompilers = null, ICompilerLauncher? Launcher = null, Func<string, string?>? Ask = null);
+    RglVersion? Compiler = null, IToolchainSource? OldCompilers = null, ICompilerLauncher? Launcher = null, Func<string, string?>? Ask = null, IReadOnlyList<SecurityReleases.Release>? Security = null);
 
 /// <summary>Exécute une commande <c>rgl</c> et renvoie le code de sortie du processus.</summary>
 internal static class CliRunner
@@ -133,6 +134,12 @@ internal static class CliRunner
             context.Error.WriteLine("« rgl --help » pour l'aide.");
             return UsageError;
         }
+
+        if (commandLine.Command is CommandKind.Compile or CommandKind.Exec)
+            foreach (var release in SecurityReleases.For(context.Compiler ?? RglVersion.Current, context.Security ?? SecurityReleases.Known))
+                diagnostics.Warning(
+                    $"une version de sécurité {release.Version} existe pour rgl {release.Version.Requirement} : {release.Summary}. Elle n'est pas installée d'office : récupère-la sur les releases de {HttpToolchainSource.Repository}",
+                    code: DiagnosticCodes.SecurityVersionAvailable);
 
         if (commandLine.Command is CommandKind.Compile or CommandKind.Exec && VersionGate.Check(args, commandLine, context, diagnostics) is { } gated)
         {

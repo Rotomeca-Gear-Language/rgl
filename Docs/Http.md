@@ -1,5 +1,7 @@
 # Serveur HTTP
 
+> ⚠ **Instable** : cette fonctionnalité est hors de la promesse de compatibilité et peut changer dans une version mineure (voir `contexte/Politique de versions.md`). Un programme qui l'emploie avertit (W072) tant que `rgl.json` n'écrit pas `"unstable": true`.
+
 Le module `Http` fournit un serveur HTTP/1.1 concurrent, un client HTTP/HTTPS,
 TLS et des routes WebSocket pour écrire des services et des API en RGL.
 

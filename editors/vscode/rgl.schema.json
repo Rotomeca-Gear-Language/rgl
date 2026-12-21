@@ -37,6 +37,11 @@
       "type": "boolean",
       "default": false
     },
+    "unstable": {
+      "type": "boolean",
+      "default": false,
+      "description": "Assume d'employer des fonctionnalités instables (hors de la promesse de compatibilité) : l'avertissement W072 se tait."
+    },
     "overflow": {
       "enum": [
         "checked",

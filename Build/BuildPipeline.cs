@@ -74,6 +74,10 @@ internal static class BuildPipeline
         if (modules is null) return null;
 
         var manifest = project.Manifest;
+        if (!(manifest?.AcceptsUnstable ?? false) && UnstableFeatures.Find(modules) is { Count: > 0 } unstable)
+            diagnostics.Warning(
+                $"ce programme emploie des fonctionnalités instables ({string.Join(", ", unstable)}) : elles peuvent changer dans une version mineure ; écris \"unstable\": true dans {ProjectManifest.FileName} pour assumer ce risque",
+                project.EntryFile, DiagnosticCodes.UnstableFeature);
         var program = timings.Measure("liaison (binder)", () => new Binder(diagnostics, manifest?.OverflowFor(profile) ?? OverflowMode.Checked,
             manifest is null ? ProjectManifest.DefaultRecursionLimit : manifest.RecursionLimit, manifest?.Safe ?? false, manifest?.BoundedLoops ?? false, policy).Bind(modules));
         if (program is null) return null;

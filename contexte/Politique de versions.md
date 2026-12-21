@@ -95,9 +95,9 @@ Tout le reste des « pas encore » est une **addition** : une mineure après la 
 - ~~La clé `"rgl"` de `rgl.json` (compilateur et paquets) et la comparaison de versions en lettres.~~ Fait (E166, `RglVersion`).
 - ~~`rgl migrate`~~ (fait, sans migration enregistrée tant qu'aucune majeure n'a cassé).
 - ~~Le téléchargement, la vérification SHA-256 et le lancement d'un ancien compilateur, avec validation de l'utilisateur.~~ Fait (`--old-compiler` ou choix interactif ; assets `rgl-A.c.N-plateforme.zip` et `SHA256SUMS.txt`).
-- L'avertissement « une version `s-` existe pour votre version ».
+- ~~L'avertissement « une version `s-` existe pour votre version »~~ (fait : W073, table `SecurityReleases.Known`).
 - La publication des releases avec leurs empreintes, à prévoir dès `A.a`.
-- ~~Passer `rgl --version` à la notation en lettres~~ (fait : `A.a-beta.1`) ; reste l'étiquette « instable » dans la doc et le survol.
+- ~~Passer `rgl --version` à la notation en lettres~~ (fait : `A.a-beta.1`) ; ~~l'étiquette « instable »~~ (fait : survol, docs, avertissement W072, clé `unstable`).
 
 ## Décisions encore ouvertes
 

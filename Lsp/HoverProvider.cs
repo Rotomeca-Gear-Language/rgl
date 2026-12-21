@@ -1,3 +1,4 @@
+using Rgl.Project;
 using Rgl.Syntax;
 
 namespace Rgl.Lsp;
@@ -20,7 +21,8 @@ internal static class HoverProvider
         if (document.TargetAt(offset) is not { } target) return null;
 
         if (target.Symbol is { } symbol) return new HoverResult(Describe(document, symbol), target.Range);
-        return KeywordDocumentation.For(target.Token.Text) is { } text ? new HoverResult(text, target.Range) : null;
+        if (KeywordDocumentation.For(target.Token.Text) is not { } text) return null;
+        return new HoverResult(KeywordDocumentation.IsUnstable(target.Token.Text) ? text + "\n\n" + UnstableFeatures.Label : text, target.Range);
     }
 
     /// <summary>La description Markdown d'une déclaration : sa signature, son commentaire, son origine.</summary>
@@ -42,10 +44,14 @@ internal static class HoverProvider
         else
         {
             if (symbol.Documentation is { } documentation) parts.Add(documentation);
+            if (symbol.Module is { } owner && Path.GetFileNameWithoutExtension(owner.Path) is { } stem && UnstableFeatures.FeatureOfStdModule(stem) is { } feature && _IsStd(owner.Path))
+                parts.Add($"{UnstableFeatures.Label} ({feature})");
             if (_Origin(document, symbol) is { } origin) parts.Add(origin);
         }
         return string.Join("\n\n", parts);
     }
+
+    private static bool _IsStd(string path) => path.Replace('\\', '/').Contains("/std/", StringComparison.Ordinal);
 
     private static string? _Origin(SemanticDocument document, RglSymbol symbol) => symbol.Kind switch
     {
@@ -64,6 +70,12 @@ internal static class HoverProvider
 /// <summary>Une phrase pour chaque mot-clé et type primitif du langage.</summary>
 internal static class KeywordDocumentation
 {
+    /// <summary>Les mots dont la fonctionnalité est instable : leur survol porte l'étiquette.</summary>
+    private static readonly HashSet<string> _unstableWords = new(StringComparer.Ordinal) { "unsafe", "cpp", "ptr", "uptr", "delete", "pack", "descriptor", "trusted", "trust", "soa" };
+
+    /// <summary>Vrai si la fonctionnalité du mot est hors de la promesse de compatibilité.</summary>
+    public static bool IsUnstable(string word) => _unstableWords.Contains(word);
+
     private static readonly Dictionary<string, string> _words = new(StringComparer.Ordinal)
     {
         ["before"] = "`@before(contrôle)` : avant le corps du gear, `contrôle` (une fonction qui reçoit les paramètres du gear et rend `R?`) est appelée ; une réponse non nulle est renvoyée à la place du corps, `null` laisse le gear s'exécuter.",
