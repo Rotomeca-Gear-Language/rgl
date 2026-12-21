@@ -955,6 +955,7 @@ internal sealed partial class Binder
             return null;
         }
         if (gear is null || arguments.Any(a => a is null)) return null;
+        _EnsureInstanceBound(gear);
         if (!asStep && (_RawType(gear.ReturnType) || gear.Parameters.Any(p => _RawType(p.Type))) && !_RequireUnsafe(span)) return null;
         _WarnDeprecated(gear, name.Span);
         _WarnSyncCall(gear, name.Span);

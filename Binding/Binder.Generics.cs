@@ -135,11 +135,6 @@ internal sealed partial class Binder
         var first = !_genericGearOverloads.TryGetValue(key, out var overloads) && !_gearOverloads.ContainsKey(key);
         if (first && !_ingots.ContainsKey(key) && !_ClaimName(gear.Name, "un gear", "gear")) return;
 
-        if (gear.Keyword != TokenKind.GearKeyword)
-        {
-            _Unsupported(gear.Name.Span, $"un {gear.Keyword.ToString().Replace("Keyword", "").ToLowerInvariant()} générique");
-            return;
-        }
         if (!_CheckTypeParameters(gear.TypeParameters!, false, gear.Parameters.Select(p => p.Name.Name))) return;
 
         overloads ??= [];
@@ -480,18 +475,58 @@ internal sealed partial class Binder
         return symbol;
     }
 
+    /// <summary>Les instances de guards dont le corps a déjà été lié (voir <see cref="_EnsureInstanceBound"/>) : la file ne les relie pas.</summary>
+    private readonly HashSet<GearSymbol> _eagerlyBound = [];
+
+    /// <summary>Les corps des guards instanciés liés tout de suite, rangés avec les autres gears en fin de liaison.</summary>
+    private readonly List<IrGear> _eagerInstances = [];
+
+    /// <summary>
+    /// Lie tout de suite le corps de l'instance d'un guard générique : ses erreurs ne se connaissent qu'une fois son corps lié, et un train ou un rail
+    /// les lit pendant qu'il est lié lui-même, alors que la file des instances ne se vide qu'à la fin. L'état de la liaison en cours (gear, portée,
+    /// paramètres, lambda…) est mis de côté puis rétabli. Un gear ou un emit n'attend pas : son corps reste en file.
+    /// </summary>
+    private void _EnsureInstanceBound(GearSymbol gear)
+    {
+        if (gear.Kind != GearKind.Guard || _eagerlyBound.Contains(gear)) return;
+        var pending = _pendingInstances.FirstOrDefault(p => p.Symbol == gear);
+        if (pending is null) return;
+        _eagerlyBound.Add(gear);
+
+        var saved = (_ns, _scope, _fileScope, _generic, _currentGear, _parameters, _lambda, _expected, _expectedEnum, _tapValue, _mutableElement, _bindingDefault);
+        var savedMore = (_trainName, _spawnAllowed, _suspends, _dollar, _passedCheckpoints, _trainCallsGuard, _lastBlocked, _arenaDepth, _poolDepth, _probing);
+        try
+        {
+            _EnterNamespace(pending.Generic.Namespace);
+            _scope = new Scope(pending.Generic.Namespace.Scope);
+            _generic = pending.Environment;
+            (_currentGear, _lambda, _expected, _expectedEnum, _tapValue, _mutableElement, _bindingDefault) = (null, null, null, null, null, false, false);
+            (_trainName, _spawnAllowed, _dollar, _passedCheckpoints, _trainCallsGuard, _lastBlocked, _arenaDepth, _poolDepth, _probing) = (null, false, null, [], false, null, 0, 0, false);
+            if (_BindGearBody(pending.Generic.Declaration, pending.Symbol) is { } bound) _eagerInstances.Add(bound);
+        }
+        finally
+        {
+            (_ns, _scope, _fileScope, _generic, _currentGear, _parameters, _lambda, _expected, _expectedEnum, _tapValue, _mutableElement, _bindingDefault) = saved;
+            (_trainName, _spawnAllowed, _suspends, _dollar, _passedCheckpoints, _trainCallsGuard, _lastBlocked, _arenaDepth, _poolDepth, _probing) = savedMore;
+        }
+        _ResolveGuardErrors();
+    }
+
     /// <summary>Lie le corps de chaque instance de gear créée, y compris celles que ces corps créent à leur tour.</summary>
     private void _BindPendingInstances(RArray<IrGear> gears)
     {
         var fileNamespace = _ns;
         while (_pendingInstances.TryDequeue(out var pending))
         {
+            if (_eagerlyBound.Contains(pending.Symbol)) continue;
             _EnterNamespace(pending.Generic.Namespace);
             _scope = new Scope(pending.Generic.Namespace.Scope);
             _generic = pending.Environment;
             if (_BindGearBody(pending.Generic.Declaration, pending.Symbol) is { } bound) gears.Push(bound);
             _generic = null;
         }
+        foreach (var eager in _eagerInstances) gears.Push(eager);
+        _eagerInstances.Clear();
         foreach (var native in _instantiatedNativeGears) gears.Push(native);
         _instantiatedNativeGears.Clear();
         _EnterNamespace(fileNamespace);
