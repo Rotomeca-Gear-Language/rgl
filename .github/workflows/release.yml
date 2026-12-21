@@ -1,0 +1,187 @@
+name: release
+
+# Publie une version du compilateur : on pousse un tag « vA.a.N » (ou « vA.a-beta.N » pour la bêta) et ce workflow construit
+# les exécutables, l'installateur Windows et le fichier d'empreintes, puis crée la release GitHub.
+#
+#     git tag vA.a-beta.1 && git push origin vA.a-beta.1
+#
+# Ce que la release doit contenir est fixé par « rgl migrate » / « --old-compiler » (Project/Toolchains/OldCompilers.cs) :
+#   - une archive « rgl-<version>-<plateforme>.zip » par plateforme, avec rgl(.exe) à la racine ;
+#   - SHA256SUMS.txt (« empreinte  nom » par ligne) : le compilateur refuse d'installer une archive qui ne s'y trouve pas.
+# Le tag doit être celui de <RglVersion> dans rgl.csproj : une release dont le tag et le compilateur se contredisent est refusée.
+#
+# « Run workflow » (workflow_dispatch) construit tout et garde les fichiers en artefacts, sans créer de release : c'est l'essai.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: |
+          version="$(sed -n 's|.*<RglVersion>\(.*\)</RglVersion>.*|\1|p' rgl.csproj | head -n1)"
+          test -n "$version" || { echo "::error::<RglVersion> introuvable dans rgl.csproj"; exit 1; }
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::le tag ${GITHUB_REF_NAME} ne correspond pas à <RglVersion> de rgl.csproj (v${version})"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-beta.*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
+
+      # Une release ne part que d'un commit dont la CI est verte (la suite complète tourne sur main).
+      - name: Vérifier que la CI de ce commit est verte
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json conclusion,status --jq 'map(select(.status=="completed")) | .[0].conclusion')"
+          echo "CI de $GITHUB_SHA : ${conclusion:-aucune}"
+          test "$conclusion" = "success" || { echo "::error::la CI de ce commit n'est pas verte (${conclusion:-aucun passage terminé}) : pas de release"; exit 1; }
+
+  build:
+    name: exécutable ${{ matrix.platform }}
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, platform: win-x64, rid: win-x64, exe: rgl.exe }
+          - { os: ubuntu-latest, platform: linux-x64, rid: linux-x64, exe: rgl }
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Construire l'exécutable
+        working-directory: tools
+        shell: bash
+        run: dotnet run publish.cs -- --rid "${{ matrix.rid }}" -o ../dist
+
+      - name: Vérifier la version de l'exécutable
+        shell: bash
+        run: |
+          out="$(./dist/${{ matrix.exe }} --version)"
+          echo "$out"
+          test "$out" = "rgl $VERSION" || { echo "::error::« rgl --version » dit « $out », attendu « rgl $VERSION »"; exit 1; }
+
+      # L'exécutable publié embarque la std et le runtime : on prouve qu'il compile et lance un programme avec sa propre chaîne.
+      - name: Essai de bout en bout (installer Zig, compiler, lancer)
+        shell: bash
+        run: |
+          export PATH="$PWD/dist:$PATH"
+          rgl setup --no-path
+          mkdir "$RUNNER_TEMP/essai" && cd "$RUNNER_TEMP/essai"
+          rgl init
+          rgl exec -d .
+
+      - name: Archive ${{ matrix.platform }}
+        shell: bash
+        run: |
+          name="rgl-$VERSION-${{ matrix.platform }}"
+          mkdir -p "stage" release
+          cp "dist/${{ matrix.exe }}" LICENSE stage/
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            (cd stage && 7z a -tzip -mx=9 "../release/$name.zip" . > /dev/null)
+          else
+            (cd stage && zip -q -9 -r "../release/$name.zip" .)
+          fi
+          ls -l release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.platform }}
+          path: release/*.zip
+          if-no-files-found: error
+
+      # L'extension Visual Studio Code (proposée par l'installateur). Un échec ne bloque pas la release : l'installateur
+      # n'a alors simplement pas la tâche « extension ».
+      - uses: actions/setup-node@v4
+        if: matrix.platform == 'win-x64'
+        with:
+          node-version: 20
+
+      - name: Construire l'extension Visual Studio Code
+        if: matrix.platform == 'win-x64'
+        id: vsix
+        continue-on-error: true
+        working-directory: editors/vscode
+        shell: bash
+        run: |
+          npm ci --omit=dev
+          npx --yes @vscode/vsce package --skip-license --out "../../rgl.vsix"
+          test -f ../../rgl.vsix
+
+      - name: Installateur Windows
+        if: matrix.platform == 'win-x64'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          $arguments = @("/DAppVersion=$env:VERSION", "/DSourceExe=$PWD\dist\rgl.exe")
+          if (Test-Path rgl.vsix) { $arguments += "/DVsixFile=$PWD\rgl.vsix" } else { Write-Warning "extension absente : l'installateur ne la proposera pas" }
+          & $iscc @arguments installer\rgl.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué ($LASTEXITCODE)" }
+          Get-ChildItem installer\Output
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'win-x64'
+        with:
+          name: installateur
+          path: installer/Output/rgl-setup-*.exe
+          if-no-files-found: error
+
+  release:
+    name: release GitHub
+    # Le seul job qui écrit, et seulement pour un tag.
+    if: github.ref_type == 'tag'
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Empreintes SHA-256
+        working-directory: assets
+        run: |
+          ls -l
+          sha256sum rgl-*.zip rgl-setup-*.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Créer la release
+        run: |
+          flags=(--repo "$GITHUB_REPOSITORY" --title "RGL $VERSION" --generate-notes --verify-tag)
+          if [ "${{ needs.prepare.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" assets/* "${flags[@]}"
