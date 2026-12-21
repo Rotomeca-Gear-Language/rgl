@@ -377,7 +377,11 @@ internal sealed partial class Binder
         if (!module.IsEntry && (unit.Train is not null || blocks.Any(b => b.Name is null))) _pendingTrains.Add(info.DefaultTrainKey);
 
         _DeclareAnnotations(unit.Statements.OfType<AnnotationDeclaration>());
-        foreach (var statement in unit.Statements) _CheckNotes(statement);
+        foreach (var statement in unit.Statements)
+        {
+            _CheckNotes(statement);
+            _RegisterDeprecations(statement);
+        }
         _BindDeclarations(_DesugarPrecasts(unit.Statements), constants, gears);
         var fileNamespace = _ns;
 

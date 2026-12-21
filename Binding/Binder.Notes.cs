@@ -1,6 +1,7 @@
 using Rgl.AST;
 using Rgl.AST.Enums;
 using Rgl.AST.Expressions;
+using Rgl.AST.Extensions;
 using Rgl.AST.Gears;
 using Rgl.AST.Ingots;
 using Rgl.AST.InputOutput;
@@ -37,9 +38,12 @@ internal sealed partial class Binder
     private IrExpression? _tapValue;
 
     /// <summary>Le message de <c>@deprecated</c> d'un gear (vide sans message) ; <see langword="null"/> s'il n'est pas obsolète.</summary>
-    private string? _DeprecationOf(GearDeclaration gear)
+    private string? _DeprecationOf(GearDeclaration gear) =>
+        gear.Notes?.Annotations.OfType<DeprecatedAnnotation>().FirstOrDefault() is { } note ? _DeprecationMessage(note) : null;
+
+    /// <summary>Le message d'une <c>@deprecated</c> : vide sans message, E125 si ce n'est pas une chaîne écrite entre guillemets.</summary>
+    private string _DeprecationMessage(DeprecatedAnnotation note)
     {
-        if (gear.Notes?.Annotations.OfType<DeprecatedAnnotation>().FirstOrDefault() is not { } note) return null;
         if (note.Message is null) return "";
         if (note.Message is LiteralExpression { Kind: TokenKind.StringLiteral or TokenKind.RawStringLiteral } literal)
             return literal.Kind == TokenKind.RawStringLiteral ? LiteralDecoder.Raw(literal.Text) : LiteralDecoder.Quoted(literal.Text, (_, _) => { });
@@ -47,6 +51,70 @@ internal sealed partial class Binder
         _Error(note.Message.Span, DiagnosticCodes.InvalidAnnotation, "le message de @deprecated est une chaîne écrite entre guillemets", "pas un littéral chaîne",
             "par exemple : @deprecated(\"Utiliser nouveau()\")");
         return "";
+    }
+
+    /// <summary>
+    /// Les déclarations obsolètes autres que les gears, par la position de leur nom : un mold, un enum, un ingot, une constante, un champ, une variante.
+    /// La valeur est le message de <c>@deprecated</c> (vide sans message).
+    /// </summary>
+    private readonly Dictionary<SourceSpan, string> _deprecations = [];
+
+    /// <summary>L'étendue entière de chaque déclaration obsolète : un usage écrit à l'intérieur ne prévient pas, comme depuis un gear obsolète.</summary>
+    private readonly List<SourceSpan> _deprecatedRegions = [];
+
+    /// <summary>Les usages déjà signalés : une même écriture peut être liée plusieurs fois.</summary>
+    private readonly HashSet<SourceSpan> _deprecationWarned = [];
+
+    /// <summary>Note l'obsolescence d'une déclaration du premier niveau (et de ses champs, variantes et membres d'extension), avant que rien ne soit lié.</summary>
+    private void _RegisterDeprecations(IStatement statement)
+    {
+        switch (statement)
+        {
+            case GearDeclaration { Notes: { } notes } gear when notes.Annotations.OfType<DeprecatedAnnotation>().Any():
+                _deprecatedRegions.Add(gear.Span);   // sa signature fait partie de ce qui est obsolète ; l'obsolescence du gear elle-même est lue par _DeprecationOf
+                break;
+            case MoldDeclaration mold:
+                _RegisterDeprecation(mold.Name.Span, mold.Span, mold.Notes?.Annotations.OfType<DeprecatedAnnotation>().FirstOrDefault());
+                foreach (var field in mold.Members.OfType<MoldField>()) _RegisterDeprecation(field.Name.Span, field.Span, field.Deprecated);
+                break;
+            case EnumDeclaration enumeration:
+                _RegisterDeprecation(enumeration.Name.Span, enumeration.Span, enumeration.Notes?.Annotations.OfType<DeprecatedAnnotation>().FirstOrDefault());
+                foreach (var variant in enumeration.Variants) _RegisterDeprecation(variant.Name.Span, variant.Span, variant.Deprecated);
+                break;
+            case IngotDeclaration ingot:
+                _RegisterDeprecation(ingot.Name.Span, ingot.Span, ingot.Notes?.Annotations.OfType<DeprecatedAnnotation>().FirstOrDefault());
+                break;
+            case VarDeclaration { IsConst: true } constant:
+                _RegisterDeprecation(constant.Name.Span, constant.Span, constant.Notes?.Annotations.OfType<DeprecatedAnnotation>().FirstOrDefault());
+                break;
+            case ExtendDeclaration extend:
+                foreach (var member in extend.Members) _RegisterDeprecations(member);
+                break;
+        }
+    }
+
+    private void _RegisterDeprecation(SourceSpan name, SourceSpan region, DeprecatedAnnotation? note)
+    {
+        if (note is null) return;
+        _deprecations[name] = _DeprecationMessage(note);
+        _deprecatedRegions.Add(region);
+    }
+
+    /// <summary>
+    /// Avertit (W061) de l'usage d'une déclaration obsolète — mold, enum, ingot, constante, champ, variante — désignée par la position de son nom,
+    /// sauf depuis un gear obsolète ou à l'intérieur d'une déclaration obsolète.
+    /// </summary>
+    /// <param name="declaration">La position du nom à la déclaration.</param>
+    /// <param name="name">Le nom écrit dans le message.</param>
+    /// <param name="use">Où le programme s'en sert.</param>
+    private void _WarnDeprecatedUse(SourceSpan declaration, string name, SourceSpan use)
+    {
+        if (_deprecations.Count == 0 || !_deprecations.TryGetValue(declaration, out var message)) return;
+        if (_currentGear?.Deprecation is not null) return;
+        if (_deprecatedRegions.Any(region => region.Source == use.Source && region.Start <= use.Start && use.End <= region.End)) return;
+        if (!_deprecationWarned.Add(use)) return;
+        _diagnostics.Warning(use, DiagnosticCodes.DeprecatedUse, message.Length == 0 ? $"« {name} » est obsolète" : $"« {name} » est obsolète : {message}", "obsolète",
+            message.Length == 0 ? [] : [message]);
     }
 
     /// <summary>Vrai si le gear porte la métadonnée <c>[ignoreError]</c>.</summary>
@@ -105,9 +173,9 @@ internal sealed partial class Binder
                 case OtherAnnotation other:
                     _Unsupported(other.Span, $"l'annotation @{other.Name.Name}");
                     break;
-                case DeprecatedAnnotation or TapAnnotation when !isGear:
-                    _Error(annotation.Span, DiagnosticCodes.InvalidAnnotation, annotation is TapAnnotation ? "@tap ne se pose que sur un gear" : "@deprecated ne se pose pour l'instant que sur un gear",
-                        "devant autre chose qu'un gear", "les métadonnées [clé: valeur], elles, se posent devant toute déclaration");
+                case TapAnnotation when !isGear:
+                    _Error(annotation.Span, DiagnosticCodes.InvalidAnnotation, "@tap ne se pose que sur un gear",
+                        "devant autre chose qu'un gear", "@deprecated et les métadonnées [clé: valeur], elles, se posent devant toute déclaration");
                     break;
             }
         }

@@ -227,12 +227,15 @@ internal sealed partial class Binder
                 return null;
 
             case AstTypes.NamedType named when _TryFind(_molds, named.Name.Name, out var mold):
+                _WarnDeprecatedUse(mold.Declaration, named.Name.Name, named.Name.Span);
                 return new MoldType(mold);
 
             case AstTypes.NamedType named when _TryFind(_enums, named.Name.Name, out var enumeration):
+                _WarnDeprecatedUse(enumeration.Declaration, named.Name.Name, named.Name.Span);
                 return new EnumType(enumeration);
 
             case AstTypes.NamedType named when _TryFind(_ingots, named.Name.Name, out var ingot):
+                _WarnDeprecatedUse(ingot.Declaration, named.Name.Name, named.Name.Span);
                 return new IngotType(ingot);
 
             case AstTypes.BoundedType bounded:

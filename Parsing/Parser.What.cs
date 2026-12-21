@@ -687,9 +687,10 @@ internal sealed partial class Parser
         {
             while (!_ExpectOneOf(TokenKind.CloseBrace, TokenKind.EndOfFile) && !_AtDeclarationStart())
             {
+                var deprecated = _ParseMemberDeprecation("une variante d'enum");
                 var variant = _ParseName("nom de variante", "les variantes se séparent par « , » : enum Direction { North, South }");
                 var value = _ExpectAndConsume(TokenKind.Colon) ? _ParseExpression() : null;
-                variants.Push(new EnumVariant(variant.Span.Union(_previous!.Span), variant, value));
+                variants.Push(new EnumVariant(variant.Span.Union(_previous!.Span), variant, value, deprecated));
                 if (!_ExpectAndConsume(TokenKind.Comma)) break;
             }
             if (!_ExpectOrReport(TokenKind.CloseBrace, "pour fermer l'enum", "les variantes se séparent par « , »")) _SkipToCloseBrace();
@@ -942,6 +943,15 @@ internal sealed partial class Parser
     /// <param name="withDefault">Vrai dans un mold déclaré, où un champ peut avoir une valeur par défaut, un opérateur ou une conversion.</param>
     private IMoldMember _ParseMoldMember(bool withDefault)
     {
+        var deprecated = withDefault ? _ParseMemberDeprecation("un champ de mold") : null;
+        var member = _ParseMoldMemberCore(withDefault, deprecated);
+        if (deprecated is not null && member is not MoldField)
+            _Error(deprecated.Span, DiagnosticCodes.InvalidAnnotation, "@deprecated se pose sur un champ, pas sur un opérateur ni sur « ... »", "devant autre chose qu'un champ");
+        return member;
+    }
+
+    private IMoldMember _ParseMoldMemberCore(bool withDefault, Rgl.AST.Notes.DeprecatedAnnotation? deprecated)
+    {
         var (isPure, isMutable) = (false, false);
         SourceSpan? start = null;
         if (withDefault && _Expect(TokenKind.PureKeyword) && _Future().Kind != TokenKind.OpenParen)
@@ -968,7 +978,7 @@ internal sealed partial class Parser
         if (isMutable) _Error(start!.Value, DiagnosticCodes.ExpectedToken, "« mut » ne précède qu'un opérateur d'index dans un mold", "mut inattendu", "l'écriture d'un index s'écrit : mut T [int i] { … }");
         var name = _ParseName("nom de champ", "un champ s'écrit avec son type puis son nom, par exemple : float x;");
         IExpression? value = withDefault && _ExpectAndConsume(TokenKind.Colon) ? _ParseExpression() : null;
-        return new MoldField(type.Span.Union(_previous!.Span), type, name, value);
+        return new MoldField(type.Span.Union(_previous!.Span), type, name, value, deprecated);
     }
 
     /// <summary>
@@ -1130,13 +1140,20 @@ internal sealed partial class Parser
 
         while (!_ExpectOneOf(TokenKind.CloseBrace, TokenKind.EndOfFile))
         {
+            // Les annotations d'un membre (@deprecated surtout) s'attachent au gear ou à la constante qui suit.
+            var notes = _AtNotes() ? _ParseNotes() : null;
             if (_ExpectOneOf(TokenKind.GearKeyword, TokenKind.GuardKeyword, TokenKind.EmitKeyword, TokenKind.UnsafeKeyword))
             {
                 _allowThis = true;
-                members.Push(_ParseGear());
+                var gear = _ParseGear();
+                members.Push(notes is null ? gear : gear with { Notes = notes });
                 _allowThis = false;
             }
-            else if (_Expect(TokenKind.ConstKeyword)) members.Push(_ParseStatement());
+            else if (_Expect(TokenKind.ConstKeyword))
+            {
+                var constant = _ParseStatement();
+                members.Push(notes is not null && constant is VarDeclaration declaration ? declaration with { Notes = notes } : constant);
+            }
             else
             {
                 _Error(_Current.Span, DiagnosticCodes.ExpectedToken, "une extension ne contient que des gears et des constantes", "ni gear ni constante",

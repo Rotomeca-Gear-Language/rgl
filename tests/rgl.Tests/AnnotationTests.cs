@@ -181,7 +181,7 @@ public class AnnotationTests
     [InlineData("@tap(`x` -> console)\ngear pure f(): void {}\ntrain |> done;", "E125")]                      // un tap a un effet
     [InlineData("@tap(`x` -> console)\nemit f(): uint => 0;\n!train |> f;", "E125")]
     [InlineData("@tap(`x` -> console)\nmold M { int x; }\ntrain |> done;", "E125")]                           // pas sur un mold
-    [InlineData("@deprecated\nconst int N: 1;\ntrain |> done;", "E125")]
+    [InlineData("@deprecated(3)\nconst int N: 1;\ntrain |> done;", "E125")]                               // le message d'une constante aussi est un littéral
     [InlineData("@deprecated(3)\ngear f(): void {}\ntrain |> done;", "E125")]                                 // un message est une chaîne littérale
     [InlineData("@tap(`{$}` -> console)\ngear f(): void {}\ntrain |> done;", "E048")]                         // pas de valeur à $
     [InlineData("@tap(before, `{$}` -> console)\ngear f(): void {}\ntrain |> done;", "E048")]                // pas de paramètre

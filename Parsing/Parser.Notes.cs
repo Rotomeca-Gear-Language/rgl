@@ -68,6 +68,24 @@ internal sealed partial class Parser
 
     private static readonly string[] _annotationNames = ["deprecated", "tap", "before", "async", "sync", "fire", "task", "trusted", "trust", "checked", "unchecked"];
 
+    /// <summary>
+    /// Les annotations écrites devant un champ de mold ou une variante d'enum : seule <c>@deprecated</c> s'y pose (E125 pour une autre).
+    /// </summary>
+    /// <param name="what">Ce qui est annoté, pour le message (« un champ », « une variante »).</param>
+    private DeprecatedAnnotation? _ParseMemberDeprecation(string what)
+    {
+        DeprecatedAnnotation? result = null;
+        while (_Expect(TokenKind.At))
+        {
+            var annotation = _ParseAnnotation();
+            if (annotation is DeprecatedAnnotation deprecated) result ??= deprecated;
+            else
+                _Error(annotation.Span, DiagnosticCodes.InvalidAnnotation, $"seule @deprecated se pose sur {what}", "annotation non permise ici",
+                    "les autres annotations se posent devant un gear, et les métadonnées devant une déclaration");
+        }
+        return result;
+    }
+
     /// <summary><c>@nom</c> ou <c>@nom(…)</c>.</summary>
     private IAnnotation _ParseAnnotation()
     {

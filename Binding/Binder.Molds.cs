@@ -456,6 +456,7 @@ internal sealed partial class Binder
             switch (entry)
             {
                 case MoldFieldValue field:
+                    if (shape?[field.Name.Name] is { } declared) _WarnDeprecatedUse(declared.Declaration, $"{shape.Name}.{field.Name.Name}", field.Name.Span);
                     var value = _NoCopy(_BindExpected(field.Value, shape?[field.Name.Name]?.Type), field.Value.Span, $"le champ « {field.Name.Name} »");
                     if (!explicitNames.Add(field.Name.Name))
                     {
@@ -593,7 +594,11 @@ internal sealed partial class Binder
     {
         var module = _ns.Module.Imported[((NameExpression)access.Target).Name.Name];
         if (_MemberConstant(module, access.Member.Name) is { } constant)
-            return constant.Symbol is { } variable ? new IrVariableReference(access.Span, variable) : null;
+        {
+            if (constant.Symbol is not { } variable) return null;
+            _WarnDeprecatedUse(variable.Declaration, qualified, access.Span);
+            return new IrVariableReference(access.Span, variable);
+        }
         if (_TryFind(_gears, qualified, out var gear)) return _BindGearReference(new Identifier(access.Span), gear);
 
         _Error(access.Member.Span, DiagnosticCodes.UnknownName, $"« {module.Name} » ne déclare pas de constante ni de gear « {access.Member.Name} »", "inconnu",
@@ -672,6 +677,7 @@ internal sealed partial class Binder
             return null;
         }
 
+        _WarnDeprecatedUse(field.Declaration, $"{mold.Name}.{name}", access.Member.Span);
         return field;
     }
 

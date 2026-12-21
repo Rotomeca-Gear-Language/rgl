@@ -501,6 +501,7 @@ internal sealed partial class LanguageServer
                 ["children"] = new JsonArray([.. entry.Children.Select(Convert)]),
             };
             if (entry.Detail is { } detail) result["detail"] = detail;
+            if (entry.Deprecated) result["tags"] = new JsonArray(1);
             return result;
         }
         return new JsonArray([.. DocumentSymbolProvider.Of(document).Select(Convert)]);

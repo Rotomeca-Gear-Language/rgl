@@ -24,7 +24,7 @@ internal interface IMoldMember : IAstNode;
 /// <param name="Type">Son type.</param>
 /// <param name="Name">Son nom.</param>
 /// <param name="Default">Sa valeur par défaut ; <see langword="null"/> s'il n'en a pas.</param>
-internal sealed record MoldField(SourceSpan Span, ITypeNode Type, Identifier Name, IExpression? Default) : IMoldMember;
+internal sealed record MoldField(SourceSpan Span, ITypeNode Type, Identifier Name, IExpression? Default, Notes.DeprecatedAnnotation? Deprecated = null) : IMoldMember;
 
 /// <summary><c>...Vec2;</c> : les champs d'un autre mold, embarqués sans héritage.</summary>
 /// <param name="Span">Le spread.</param>

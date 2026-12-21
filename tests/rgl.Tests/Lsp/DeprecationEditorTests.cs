@@ -49,4 +49,34 @@ public class DeprecationEditorTests
         Assert.Contains("**Obsolète** : Utiliser nouveau()", HoverProvider.Describe(document, symbol));
         Assert.False(document.Self.Symbols["nouveau"].IsDeprecated);
     }
+
+    private const string Everything = "@deprecated(\"Utiliser Vec3\")\nmold Vec2 {\n    float x;\n    @deprecated(\"Utiliser x\")\n    float abscisse: 0.0;\n}\n"
+        + "@deprecated\nenum Couleur {\n    Rouge,\n    @deprecated(\"Utiliser Rouge\")\n    Rose,\n}\n"
+        + "@deprecated(\"inutile\")\ningot Ancien: long;\n@deprecated(\"Utiliser LIMITE\")\nconst int MAX: 10;\n!train |> done;";
+
+    [Fact]
+    public void Toute_declaration_obsolete_porte_son_message()
+    {
+        var document = Open(Everything);
+
+        Assert.Equal("Utiliser Vec3", document.Self.Symbols["Vec2"].Deprecation);
+        Assert.Equal("", document.Self.Symbols["Couleur"].Deprecation);
+        Assert.Equal("inutile", document.Self.Symbols["Ancien"].Deprecation);
+        Assert.Equal("Utiliser LIMITE", document.Self.Symbols["MAX"].Deprecation);
+    }
+
+    [Fact]
+    public void Le_plan_barre_les_declarations_champs_et_variantes_obsoletes()
+    {
+        var document = Open(Everything);
+        var entries = DocumentSymbolProvider.Of(document);
+
+        Assert.All(entries, entry => Assert.True(entry.Deprecated, entry.Name));
+        var vec2 = entries.Single(e => e.Name == "Vec2");
+        Assert.False(vec2.Children.Single(c => c.Name == "x").Deprecated);
+        Assert.True(vec2.Children.Single(c => c.Name == "abscisse").Deprecated);
+        var couleur = entries.Single(e => e.Name == "Couleur");
+        Assert.True(couleur.Children.Single(c => c.Name == "Rose").Deprecated);
+        Assert.False(couleur.Children.Single(c => c.Name == "Rouge").Deprecated);
+    }
 }

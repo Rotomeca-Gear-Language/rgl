@@ -724,7 +724,11 @@ internal sealed partial class Binder
         if (name.Name is "spawnAsync" or "spawnAsyncWith" && qualified is null && !_TryFind(_gears, name.Name, out _)) return _BindAsyncSpawn(call, name.Name == "spawnAsyncWith");
 
         // UserId(42) : une valeur de la base, marquée.
-        if (_TryFind(_ingots, name.Name, out var ingot)) return _BindIngotConstruction(call, ingot);
+        if (_TryFind(_ingots, name.Name, out var ingot))
+        {
+            _WarnDeprecatedUse(ingot.Declaration, name.Name, name.Span);
+            return _BindIngotConstruction(call, ingot);
+        }
 
         var arguments = call.Arguments.Select((argument, i) => _BindExpected(argument, _ParameterTypeOf(name.Name, i))).ToArray();
         return _BindGearCall(call.Span, name, null, arguments, typeArguments: call.TypeArguments);
