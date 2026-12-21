@@ -31,6 +31,12 @@ async function main() {
         for (const key of ["header", "link"]) {
             assert(scopes(`${key}: "api.h"`, key).includes("keyword.other.header.rgl"));
         }
+        assert(scopes("@test", "test").includes("entity.name.function.decorator.test.rgl"));
+        assert(scopes("@test", "@").includes("punctuation.definition.annotation.rgl"));
+        assert(scopes('@deprecated("x")', "deprecated").includes("storage.modifier.annotation.rgl"));
+        assert(scopes("@exigeRole(Role.Admin)", "exigeRole").includes("entity.name.function.decorator.rgl"));
+        assert(!scopes("@testeur", "testeur").includes("entity.name.function.decorator.test.rgl"));
+        assert(!scopes('"a@test"', "test").some(scope => scope.includes("annotation") || scope.includes("decorator")));
         let state = null;
         const lines = [
             'return cpp {',

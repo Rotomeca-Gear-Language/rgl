@@ -211,6 +211,33 @@
           }
         },
         {
+          "comment": "@test : un test unitaire, lancé par rgl test, coloré à part des autres annotations",
+          "match": "(?<![@\\w])(@)(test)\\b",
+          "captures": {
+            "1": { "name": "punctuation.definition.annotation.rgl" },
+            "2": { "name": "entity.name.function.decorator.test.rgl" }
+          },
+          "name": "meta.annotation.test.rgl"
+        },
+        {
+          "comment": "Annotations du langage : @deprecated, @tap, @before, @async, @sync, @fire, @task, @trusted, @checked…",
+          "match": "(?<![@\\w])(@)(deprecated|tap|before|async|sync|fire|task|trusted|trust|checked|unchecked)\\b",
+          "captures": {
+            "1": { "name": "punctuation.definition.annotation.rgl" },
+            "2": { "name": "storage.modifier.annotation.rgl" }
+          },
+          "name": "meta.annotation.rgl"
+        },
+        {
+          "comment": "Annotation déclarée par le programme : @exigeRole(...)",
+          "match": "(?<![@\\w])(@)([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "punctuation.definition.annotation.rgl" },
+            "2": { "name": "entity.name.function.decorator.rgl" }
+          },
+          "name": "meta.annotation.rgl"
+        },
+        {
           "match": "\\b(dataset)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+(?:(from)\\s+(\"[^\"]*\"|'[^']*')\\s+)?(of|as)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {
