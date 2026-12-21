@@ -180,13 +180,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # La documentation de la bibliothèque standard et du runtime C++ (Doxygen) : générée sur main seulement, gardée en artefact.
+  # La documentation de la bibliothèque standard et du runtime C++ (Doxygen) : générée sur main seulement et publiée sur GitHub Pages
+  # (réglage du dépôt : Pages > Source > GitHub Actions).
   # Elle prouve aussi que « rgl setup » installe Doxygen et que « rgl doc --cpp » tourne de bout en bout sous Linux.
   docs:
     name: documentation (std + runtime C++)
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Publier sur Pages demande d'écrire dans Pages et de prouver l'identité du passage : seulement ce job.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -223,9 +232,13 @@ jobs:
           test -f "$RUNNER_TEMP/std-doc/out/docs/cpp/index.html"
           test "$(find "$RUNNER_TEMP/std-doc/out/docs/api" -name '*.html' | wc -l)" -gt 100
 
-      - name: Garder la documentation
-        uses: actions/upload-artifact@v4
+      - name: Préparer la publication
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: documentation
           path: ${{ runner.temp }}/std-doc/out/docs
-          retention-days: 30
+
+      # Un lancement manuel sur une autre branche n'est pas publié : Pages montre toujours main.
+      - name: Publier sur GitHub Pages
+        id: deploy
+        if: github.ref == 'refs/heads/main'
+        uses: actions/deploy-pages@v4
