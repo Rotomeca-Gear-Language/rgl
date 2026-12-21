@@ -22,6 +22,10 @@ internal sealed partial class CppEmitter
     private string _ArrayValue(IrArrayValue array, Func<IrExpression, string> operand)
     {
         var type = _Type(array.Array);
+        // Des valeurs à cycle de vie ne se copient pas : une liste d'initialisation les copierait. Un agrégat les reçoit de gauche à droite, chacune
+        // construite en place, puis elles passent une à une dans le tableau.
+        if (array is { HasKnownCount: true, Parts.Count: > 0, Array: { Kind: ArrayKind.Dynamic, Element: var owned } } && LifecycleRules.Has(owned))
+            return $"rgl::standard::make_owned_array(rgl::standard::owned_items<{_Type(owned)}, {array.Parts.Count}>{{{string.Join(", ", array.Parts.Select(p => operand(p.Value)))}}})";
         if (array.HasKnownCount) return $"{type}{{{string.Join(", ", array.Parts.Select(p => operand(p.Value)))}}}";
 
         // Un tableau étalé en tête et plus lu ensuite : repris tel quel, les autres morceaux s'ajoutent à sa suite (linéaire dans une boucle).

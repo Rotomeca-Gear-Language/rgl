@@ -259,6 +259,7 @@ internal sealed partial class Binder
                         // Un error qui en étale un autre a déjà message et where : il ne reçoit que les champs écrits.
                         if (implicitFields is not null && embedded.IsError && field.Name is "message" or "where") continue;
                         var copy = field with { Declaration = spread.Span };
+                        _fieldOrigins[copy] = _FieldDeclaration(field);
                         if (_defaultSources.TryGetValue(field, out var source2))
                         {
                             _defaultSources[copy] = source2;
@@ -426,6 +427,7 @@ internal sealed partial class Binder
             && _TryFind(_genericMolds, bare.Name.Name, out var genericMold))
         {
             // new Pair {…} sans arguments : ceux du type attendu s'il est une instance du même mold, sinon ceux des champs.
+            _WarnDeprecatedUse(genericMold.Declaration.Name.Span, bare.Name.Name, bare.Name.Span);
             if (expected is MoldType { Symbol: var expectedMold } && _moldInstanceArguments.TryGetValue(expectedMold, out var origin) && origin.Generic == genericMold.Key)
                 target = expected;
             else toInfer = genericMold;
@@ -456,6 +458,7 @@ internal sealed partial class Binder
             switch (entry)
             {
                 case MoldFieldValue field:
+                    if (shape?[field.Name.Name] is { } declared) _WarnDeprecatedUse(_FieldDeclaration(declared), $"{shape.Name}.{field.Name.Name}", field.Name.Span);
                     var value = _NoCopy(_BindExpected(field.Value, shape?[field.Name.Name]?.Type), field.Value.Span, $"le champ « {field.Name.Name} »");
                     if (!explicitNames.Add(field.Name.Name))
                     {
@@ -593,7 +596,11 @@ internal sealed partial class Binder
     {
         var module = _ns.Module.Imported[((NameExpression)access.Target).Name.Name];
         if (_MemberConstant(module, access.Member.Name) is { } constant)
-            return constant.Symbol is { } variable ? new IrVariableReference(access.Span, variable) : null;
+        {
+            if (constant.Symbol is not { } variable) return null;
+            _WarnDeprecatedUse(variable.Declaration, qualified, access.Span);
+            return new IrVariableReference(access.Span, variable);
+        }
         if (_TryFind(_gears, qualified, out var gear)) return _BindGearReference(new Identifier(access.Span), gear);
 
         _Error(access.Member.Span, DiagnosticCodes.UnknownName, $"« {module.Name} » ne déclare pas de constante ni de gear « {access.Member.Name} »", "inconnu",
@@ -672,6 +679,7 @@ internal sealed partial class Binder
             return null;
         }
 
+        _WarnDeprecatedUse(_FieldDeclaration(field), $"{mold.Name}.{name}", access.Member.Span);
         return field;
     }
 

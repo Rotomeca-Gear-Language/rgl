@@ -147,7 +147,12 @@ internal sealed partial class Binder
     /// <summary><c>Direction.North</c> : la variante, si <c>Direction</c> est un enum et pas une variable (E074 si elle n'existe pas).</summary>
     private IrExpression? _BindEnumAccess(MemberAccessExpression access, EnumSymbol symbol)
     {
-        if (symbol[access.Member.Name] is { } variant) return new IrEnumValue(access.Span, new EnumType(symbol), variant.Index);
+        if (symbol[access.Member.Name] is { } variant)
+        {
+            _WarnDeprecatedUse(symbol.Declaration, symbol.Name, access.Target.Span);
+            _WarnDeprecatedUse(variant.Declaration, $"{symbol.Name}.{variant.Name}", access.Member.Span);
+            return new IrEnumValue(access.Span, new EnumType(symbol), variant.Index);
+        }
 
         _Error(access.Member.Span, DiagnosticCodes.UnknownField, $"« {symbol.Name} » n'a pas de variante « {access.Member.Name} »", "variante inconnue",
             $"variantes : {string.Join(", ", symbol.Variants.Select(v => v.Name))}");

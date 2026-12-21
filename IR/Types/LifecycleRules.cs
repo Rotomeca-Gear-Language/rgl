@@ -11,8 +11,8 @@ internal static class LifecycleRules
 {
     /// <summary>
     /// Vrai si <paramref name="type"/> est lui-même à cycle de vie : un mold qui a un gear de fin ou un champ
-    /// qui en a un, ou un ingot de l'un d'eux. Un tableau, un nullable… qui en contient un ne l'est pas : ils
-    /// ne sont pas pris en charge (voir <see cref="HoldsInside"/>).
+    /// qui en a un, un ingot de l'un d'eux, un nullable ou un tableau dynamique qui en contient un. Les autres
+    /// compositions ne sont pas prises en charge (voir <see cref="HoldsInside"/>).
     /// </summary>
     public static bool Has(IrType type) => _Has(type, []);
 
@@ -21,6 +21,8 @@ internal static class LifecycleRules
         PointerType { Owned: true } => true,
         IngotType ingot => _Has(ingot.Base, seen),
         MoldType mold => _HasMold(mold.Symbol, seen),
+        NullableType nullable => _Has(nullable.Inner, seen),
+        ArrayType { Kind: ArrayKind.Dynamic } array => _Has(array.Element, seen),
         _ => false,
     };
 
@@ -31,14 +33,13 @@ internal static class LifecycleRules
         mold.DeclaresDestructor || (seen.Add(mold) && mold.Fields.Any(f => _Has(f.Type, seen)));
 
     /// <summary>
-    /// Vrai si <paramref name="type"/> est un tableau, un dictionnaire, un tuple, un nullable, une union, un résultat,
+    /// Vrai si <paramref name="type"/> est un tableau fixe ou borné, un dictionnaire, un tuple, une union, un résultat,
     /// une promesse ou un type de fonction dont l'un des types directs est à cycle de vie : ces compositions
     /// copieraient la valeur, et ne sont pas encore prises en charge.
     /// </summary>
     public static bool HoldsInside(IrType type) => type switch
     {
-        NullableType nullable => Has(nullable.Inner),
-        ArrayType array => Has(array.Element),
+        ArrayType { Kind: not ArrayKind.Dynamic } array => Has(array.Element),
         DictionaryType dictionary => Has(dictionary.Key) || Has(dictionary.Value),
         TupleType tuple => tuple.Elements.Any(Has),
         UnionType union => union.Members.Any(Has),

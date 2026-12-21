@@ -35,7 +35,7 @@ internal sealed partial class CppEmitter
     /// pas, et dont un champ au moins reste froid (aucun parcours ne le lit).
     /// </summary>
     private bool _IsSoa(ArrayType array) =>
-        !array.Packed && array.Kind is ArrayKind.Dynamic or ArrayKind.Fixed && _Representation(array.Element) is MoldType { Symbol: var mold } && !_SelfContaining(mold) && !_AllHot(mold);
+        !array.Packed && array.Kind is ArrayKind.Dynamic or ArrayKind.Fixed && !LifecycleRules.Has(array.Element) && _Representation(array.Element) is MoldType { Symbol: var mold } && !_SelfContaining(mold) && !_AllHot(mold);
 
     /// <summary>Les molds dont toutes les colonnes sont chaudes, déjà calculés.</summary>
     private readonly Dictionary<MoldSymbol, bool> _allHot = [];

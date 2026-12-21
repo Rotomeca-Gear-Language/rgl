@@ -83,8 +83,9 @@ internal sealed partial class Binder
     }
 
     /// <summary>
-    /// <see cref="_BindTypeCore"/> puis un contrôle : un tableau, un dictionnaire, un tuple, un nullable, une union, un résultat, une promesse
-    /// ou un type de fonction qui contient un type à cycle de vie copierait ses valeurs : pas encore pris en charge (E137).
+    /// <see cref="_BindTypeCore"/> puis un contrôle : un tableau fixe ou borné, un dictionnaire, un tuple, une union, un résultat, une promesse
+    /// ou un type de fonction qui contient un type à cycle de vie copierait ses valeurs : pas encore pris en charge (E137). Un tableau dynamique
+    /// et un nullable les possèdent, et se ferment avec elles.
     /// </summary>
     private IrType? _BindType(ITypeNode type)
     {
@@ -112,7 +113,14 @@ internal sealed partial class Binder
     }
 
     /// <summary>Vrai si l'expression désigne une valeur qui existe déjà (variable, paramètre, champ, élément) : la lire pour la ranger la copierait.</summary>
-    private static bool _IsPlace(IrExpression value) => value is IrVariableReference or IrParameterReference or IrMemberAccess or IrIndex or IrTupleItem or IrNonNull or IrUnionField;
+    private static bool _IsPlace(IrExpression value) => value switch
+    {
+        // Une conversion (vers un nullable, une union) ou un changement de marque range encore la valeur lue : c'est la même copie.
+        IrConversion conversion => _IsPlace(conversion.Operand),
+        IrRetype retype => _IsPlace(retype.Value),
+        IrToUnion union => _IsPlace(union.Value),
+        _ => value is IrVariableReference or IrParameterReference or IrMemberAccess or IrIndex or IrTupleItem or IrNonNull or IrUnionField,
+    };
 
     /// <summary>
     /// Refuse de copier une valeur à cycle de vie (E136) : ranger dans une variable, un champ ou un retour la valeur d'une variable, d'un paramètre
@@ -126,7 +134,7 @@ internal sealed partial class Binder
     {
         if (value is null || !LifecycleRules.Has(value.Type) || !_IsPlace(value)) return value;
 
-        var reason = value switch
+        var reason = (value is IrConversion { Operand: var operand } ? operand : value) switch
         {
             IrParameterReference => " : un paramètre appartient à l'appelant",
             IrVariableReference { Variable.IsConstant: true } => " : une constante ne se déplace pas",

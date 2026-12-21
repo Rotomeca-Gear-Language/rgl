@@ -217,7 +217,7 @@ internal static class AstPrinter
         CustomFormat custom => (custom.Train is null ? [] : [$"train={_Name(custom.Train)}"], [custom.Type]),
         CastExpression cast => ([$"kind={cast.Kind}"], [cast.Value, cast.Type]),
         MoldDeclaration mold => ([$"name={_Name(mold.Name)}", .. mold.IsError ? ["error=true"] : Array.Empty<string>(), .. mold.IsSoa ? ["soa=true"] : Array.Empty<string>(), .. mold.Destructor is { } destructor ? [$"destructor={_Name(destructor)}"] : Array.Empty<string>()], [.. _NotesOf(mold.Notes), .. mold.TypeParameters ?? [], .. mold.Members]),
-        MoldField field => ([$"name={_Name(field.Name)}"], [field.Type, .. field.Default is null ? Array.Empty<IAstNode>() : [field.Default]]),
+        MoldField field => ([$"name={_Name(field.Name)}"], [.. field.Deprecated is null ? Array.Empty<IAstNode>() : [field.Deprecated], field.Type, .. field.Default is null ? Array.Empty<IAstNode>() : [field.Default]]),
         MoldSpread spread => ([], [spread.Source]),
         MoldOperator overload => ([$"operator={overload.Operator}", $"pure={_Bool(overload.IsPure)}", .. overload.IsMutable ? ["mutable=true"] : Array.Empty<string>()], [overload.ReturnType, .. overload.Parameters, overload.Body]),
         AnonymousMoldType anonymous => ([], anonymous.Members),
@@ -231,7 +231,7 @@ internal static class AstPrinter
         UnbrandExpression unbrand => ([], [unbrand.Value]),
         UnionType union => ([], union.Members),
         EnumDeclaration enumeration => ([$"name={_Name(enumeration.Name)}"], [.. _NotesOf(enumeration.Notes), .. enumeration.Underlying is null ? Array.Empty<IAstNode>() : [enumeration.Underlying], .. enumeration.Variants]),
-        EnumVariant variant => ([$"name={_Name(variant.Name)}"], variant.Value is null ? [] : [variant.Value]),
+        EnumVariant variant => ([$"name={_Name(variant.Name)}"], [.. variant.Deprecated is null ? Array.Empty<IAstNode>() : [variant.Deprecated], .. variant.Value is null ? Array.Empty<IAstNode>() : [variant.Value]]),
         ResultType result => ([], [result.Value, result.Error]),
         MatchExpression match => ([], [match.Subject, .. match.Arms]),
         MatchArm arm => (

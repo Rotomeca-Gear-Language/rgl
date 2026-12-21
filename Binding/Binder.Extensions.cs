@@ -335,7 +335,9 @@ internal sealed partial class Binder
             _ReportAmbiguousExtension(access.Member.Span, access.Member.Name, type.ToString(), found.Select(e => e.Label), $"{access.Target.Span.Text}.<{_ExampleNamespace(found.Select(e => e.Label))}>{access.Member.Name}");
             return null;
         }
-        return found.Length == 1 && found[0].Constants[access.Member.Name].Symbol is { } variable ? new IrVariableReference(access.Span, variable) : null;
+        if (found.Length != 1 || found[0].Constants[access.Member.Name].Symbol is not { } variable) return null;
+        _WarnDeprecatedUse(variable.Declaration, $"{type}.{access.Member.Name}", access.Member.Span);
+        return new IrVariableReference(access.Span, variable);
     }
 
     /// <summary>

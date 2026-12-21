@@ -17,4 +17,4 @@ internal sealed record EnumDeclaration(SourceSpan Span, Identifier Name, ITypeNo
 /// <param name="Span">La variante.</param>
 /// <param name="Name">Son nom.</param>
 /// <param name="Value">Sa valeur ; <see langword="null"/> si elle n'en a pas.</param>
-internal sealed record EnumVariant(SourceSpan Span, Identifier Name, IExpression? Value) : IAstNode;
+internal sealed record EnumVariant(SourceSpan Span, Identifier Name, IExpression? Value, Notes.DeprecatedAnnotation? Deprecated = null) : IAstNode;

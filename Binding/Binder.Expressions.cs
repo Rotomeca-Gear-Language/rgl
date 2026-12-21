@@ -186,6 +186,7 @@ internal sealed partial class Binder
         if (entry.HasValue)
         {
             if (entry.Value.Symbol is not { } variable) return null;
+            if (variable.IsConstant) _WarnDeprecatedUse(variable.Declaration, name.Name.Name, name.Span);
             if (_CheckLifecycleCapture(name.Span, name.Name.Name, variable.Type, _lambda is not null && !_lambda.Locals.Contains(variable) && !variable.IsConstant)) return null;
             return _Narrowed(new IrVariableReference(name.Span, variable), variable);
         }
@@ -201,7 +202,10 @@ internal sealed partial class Binder
 
         // Dans un case d'un switch sur un enum, le nom seul d'une variante.
         if (_expectedEnum?[name.Name.Name] is { } variant)
+        {
+            _WarnDeprecatedUse(variant.Declaration, $"{_expectedEnum.Name}.{variant.Name}", name.Span);
             return new IrEnumValue(name.Span, new EnumType(_expectedEnum), variant.Index);
+        }
 
         // Un gear passé comme valeur : garder(nums, estPair).
         if (_TryFind(_gearOverloads, name.Name.Name, out var overloads))

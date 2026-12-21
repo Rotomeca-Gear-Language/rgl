@@ -14,7 +14,8 @@ namespace Rgl.Lsp;
 /// <param name="Range">Toute la déclaration.</param>
 /// <param name="Selection">Le nom dans la déclaration.</param>
 /// <param name="Children">Ses champs, variantes ou gears.</param>
-internal sealed record DocumentSymbolEntry(string Name, int Kind, string? Detail, SourceSpan Range, SourceSpan Selection, IReadOnlyList<DocumentSymbolEntry> Children);
+/// <param name="Deprecated">Vrai pour une déclaration obsolète (<c>@deprecated</c>) : le plan la barre.</param>
+internal sealed record DocumentSymbolEntry(string Name, int Kind, string? Detail, SourceSpan Range, SourceSpan Selection, IReadOnlyList<DocumentSymbolEntry> Children, bool Deprecated = false);
 
 /// <summary>
 /// Le plan d'un document, pour la vue « Plan », le fil d'Ariane et « Aller au symbole » (Ctrl+Maj+O) : ses gears, molds avec leurs champs,
@@ -31,12 +32,12 @@ internal static class DocumentSymbolProvider
         {
             var children = symbol.Node switch
             {
-                MoldDeclaration mold => [.. mold.Members.OfType<MoldField>().Where(f => !string.IsNullOrWhiteSpace(f.Name.Name)).Select(f => new DocumentSymbolEntry(f.Name.Name, 8, Signatures.Collapse(f.Type.Span.Text), f.Span, f.Name.Span, []))],
+                MoldDeclaration mold => [.. mold.Members.OfType<MoldField>().Where(f => !string.IsNullOrWhiteSpace(f.Name.Name)).Select(f => new DocumentSymbolEntry(f.Name.Name, 8, Signatures.Collapse(f.Type.Span.Text), f.Span, f.Name.Span, [], f.Deprecated is not null))],
                 DatasetDeclaration dataset => [.. dataset.Entries.Where(e => !string.IsNullOrWhiteSpace(e.Name.Name)).Select(e => new DocumentSymbolEntry(e.Name.Name, 22, null, e.Span, e.Name.Span, []))],
-                EnumDeclaration enumeration => [.. enumeration.Variants.Where(v => !string.IsNullOrWhiteSpace(v.Name.Name)).Select(v => new DocumentSymbolEntry(v.Name.Name, 22, null, v.Span, v.Name.Span, []))],
+                EnumDeclaration enumeration => [.. enumeration.Variants.Where(v => !string.IsNullOrWhiteSpace(v.Name.Name)).Select(v => new DocumentSymbolEntry(v.Name.Name, 22, null, v.Span, v.Name.Span, [], v.Deprecated is not null))],
                 _ => (IReadOnlyList<DocumentSymbolEntry>)[],
             };
-            entries.Add(new DocumentSymbolEntry(symbol.Name, _Kind(symbol.Kind), Signatures.Of(symbol), symbol.Node!.Span, symbol.NameSpan, children));
+            entries.Add(new DocumentSymbolEntry(symbol.Name, _Kind(symbol.Kind), Signatures.Of(symbol), symbol.Node!.Span, symbol.NameSpan, children, symbol.IsDeprecated));
         }
 
         foreach (var annotation in document.Unit.Statements.OfType<AST.Notes.AnnotationDeclaration>().Where(a => !a.Name.IsMissing))
@@ -46,7 +47,7 @@ internal static class DocumentSymbolProvider
         {
             var target = Signatures.Collapse(extend.Target.Span.Text);
             var gears = extend.Members.OfType<GearDeclaration>().Where(g => !string.IsNullOrWhiteSpace(g.Name.Name))
-                .Select(g => new DocumentSymbolEntry(g.Name.Name, 6, Signatures.Of(g), g.Span, g.Name.Span, [])).ToArray();
+                .Select(g => new DocumentSymbolEntry(g.Name.Name, 6, Signatures.Of(g), g.Span, g.Name.Span, [], g.Notes?.Annotations.OfType<AST.Notes.DeprecatedAnnotation>().Any() == true)).ToArray();
             if (target.Length == 0) continue;
             entries.Add(new DocumentSymbolEntry("extend " + target, 5, null, extend.Span, extend.Target.Span, gears));
         }

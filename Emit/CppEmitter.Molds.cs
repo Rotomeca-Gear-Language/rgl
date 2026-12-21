@@ -123,7 +123,8 @@ internal sealed partial class CppEmitter
     /// </summary>
     private static string _LayoutAssertions(MoldSymbol mold, string name, IReadOnlyList<MoldFieldSymbol> physical, bool lifecycle)
     {
-        if (physical.Count == 0) return "";
+        // Un mold à cycle de vie garde l'ordre de ses champs : il décide de l'ordre de fermeture, pas l'alignement.
+        if (physical.Count == 0 || lifecycle) return "";
         var output = new StringBuilder();
         output.Append("#pragma clang diagnostic push\n#pragma clang diagnostic ignored \"-Winvalid-offsetof\"\n");
         var sizes = new List<string>();
@@ -148,9 +149,11 @@ internal sealed partial class CppEmitter
     /// <summary>
     /// Les champs d'un mold dans l'ordre où le struct C++ les range : alignement décroissant, à alignement égal dans l'ordre du mold
     /// (un tri stable). Un champ moins aligné ne s'intercale jamais entre deux plus alignés : aucun padding entre les champs, seulement
-    /// à la fin. L'ordre est fixe, calculé du seul mold : il ne dépend ni du programme ni du compilateur C++.
+    /// à la fin. L'ordre est fixe, calculé du seul mold : il ne dépend ni du programme ni du compilateur C++. Un mold à cycle de vie garde l'ordre de
+    /// ses champs : C++ détruit les membres en ordre inverse de leur déclaration, et la fermeture des champs suit cet ordre.
     /// </summary>
     private static IReadOnlyList<MoldFieldSymbol> _PhysicalFields(MoldSymbol mold) =>
+        LifecycleRules.HasMold(mold) ? mold.Fields :   // C++ détruit les membres à l'envers : le dernier champ se ferme le premier
         [.. mold.Fields.Select((field, position) => (field, position)).OrderByDescending(f => _Alignment(f.field.Type)).ThenBy(f => f.position).Select(f => f.field)];
 
     /// <summary>

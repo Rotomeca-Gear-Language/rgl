@@ -364,7 +364,7 @@ internal sealed partial class Binder
             if (value is not null)
             {
                 if (symbol.BodyType == PrimitiveType.Void) statement = new IrExpressionStatement(value.Span, value);
-                else if (_ConvertTo(value, symbol.BodyType, $"« {symbol.Name} » renvoie un « {_ExpectedBody(symbol)} »") is { } converted)
+                else if (_NoCopyOnReturn(_ConvertTo(value, symbol.BodyType, $"« {symbol.Name} » renvoie un « {_ExpectedBody(symbol)} »"), value.Span) is { } converted)
                     statement = new IrReturn(value.Span, converted);
             }
             body = new IrBlock(gear.ExpressionBody!.Span, statement is null ? [] : [statement]);
@@ -724,7 +724,11 @@ internal sealed partial class Binder
         if (name.Name is "spawnAsync" or "spawnAsyncWith" && qualified is null && !_TryFind(_gears, name.Name, out _)) return _BindAsyncSpawn(call, name.Name == "spawnAsyncWith");
 
         // UserId(42) : une valeur de la base, marquée.
-        if (_TryFind(_ingots, name.Name, out var ingot)) return _BindIngotConstruction(call, ingot);
+        if (_TryFind(_ingots, name.Name, out var ingot))
+        {
+            _WarnDeprecatedUse(ingot.Declaration, name.Name, name.Span);
+            return _BindIngotConstruction(call, ingot);
+        }
 
         var arguments = call.Arguments.Select((argument, i) => _BindExpected(argument, _ParameterTypeOf(name.Name, i))).ToArray();
         return _BindGearCall(call.Span, name, null, arguments, typeArguments: call.TypeArguments);
@@ -951,6 +955,7 @@ internal sealed partial class Binder
             return null;
         }
         if (gear is null || arguments.Any(a => a is null)) return null;
+        _EnsureInstanceBound(gear);
         if (!asStep && (_RawType(gear.ReturnType) || gear.Parameters.Any(p => _RawType(p.Type))) && !_RequireUnsafe(span)) return null;
         _WarnDeprecated(gear, name.Span);
         _WarnSyncCall(gear, name.Span);

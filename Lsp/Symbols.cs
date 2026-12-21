@@ -69,9 +69,22 @@ internal sealed record RglSymbol(
     IReadOnlyDictionary<string, string>? TypeArguments = null)
 {
     /// <summary>Le message de <c>@deprecated</c> (vide s'il n'en a pas) quand la déclaration est obsolète ; <see langword="null"/> sinon.</summary>
-    public string? Deprecation => Node is GearDeclaration { Notes: { } notes } && notes.Annotations.OfType<AST.Notes.DeprecatedAnnotation>().FirstOrDefault() is { } annotation
-        ? (annotation.Message?.Span.Text is { Length: >= 2 } text ? text[1..^1] : "")
-        : null;
+    public string? Deprecation => Node switch
+    {
+        GearDeclaration gear => _Message(gear.Notes),
+        MoldDeclaration mold => _Message(mold.Notes),
+        EnumDeclaration enumeration => _Message(enumeration.Notes),
+        IngotDeclaration ingot => _Message(ingot.Notes),
+        VarDeclaration constant => _Message(constant.Notes),
+        MoldField moldField => _Message(moldField.Deprecated),
+        EnumVariant variant => _Message(variant.Deprecated),
+        _ => null,
+    };
+
+    private static string? _Message(AST.Notes.DeclarationNotes? notes) => _Message(notes?.Annotations.OfType<AST.Notes.DeprecatedAnnotation>().FirstOrDefault());
+
+    private static string? _Message(AST.Notes.DeprecatedAnnotation? annotation) =>
+        annotation is null ? null : annotation.Message?.Span.Text is { Length: >= 2 } text ? text[1..^1] : "";
 
     /// <summary>Vrai si la déclaration porte <c>@deprecated</c> : chaque emploi est barré dans l'éditeur.</summary>
     public bool IsDeprecated => Deprecation is not null;
